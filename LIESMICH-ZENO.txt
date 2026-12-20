@@ -8,6 +8,8 @@ Was es macht
 - Ordner scannen: durchsucht deine alten Aufnahmen nach Kills und schneidet sie raus.
 - Montage: Clips auswählen (＋) oder per Zeitraum übernehmen, Start/Ende festlegen,
   Musik drunterlegen und als ein Video speichern (landet in Videos\KillClips\Montagen).
+- Eigenes Intro: Screenshot von deinem Charakter + Fraktionslogo wählen – der Charakter wird
+  automatisch freigestellt (beim ersten Mal einmalig 178 MB Download) und steht im Intro vor dem Logo.
 - Doppelte Clips gibt es nicht mehr: Ist derselbe Kill (gleiche Uhrzeit ±3 s) schon geclippt,
   wird er übersprungen – auch wenn du dieselbe Aufnahme nochmal scannst.
 - Clips heißen nach der echten Uhrzeit des Kills (z. B. kill_2026-11-09_19-40-12.mp4).

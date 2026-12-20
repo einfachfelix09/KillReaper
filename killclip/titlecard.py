@@ -540,7 +540,12 @@ def _card(text: str, subtitle: str, duration: float, preset: str, style: str, ow
         return TitleCard(text, subtitle, duration, preset)
     own = own_intro(own_dir)
     if own:
-        return ThumbCard(own[0], own[1], duration)
+        try:
+            color = json.loads((Path(own_dir) / "intro.json").read_text(encoding="utf-8")).get("color")
+            light = _rgb(color) if color else None
+        except (OSError, ValueError):
+            light = None
+        return ThumbCard(own[0], own[1], duration, light)
     return CleanCard(text, "", duration, preset)          # ruhig: ohne Untertitel
 
 

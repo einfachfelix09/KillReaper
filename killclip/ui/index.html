@@ -217,6 +217,14 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 2px solid #fff; cursor: pointer; }
   .music-name { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; align-self: center; }
   .music-name.set { color: var(--text); font-weight: 600; }
+  .own-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .oi-slot { height: 120px; border-radius: 10px; background: var(--panel-2); border: 1px dashed var(--line); display: grid; place-items: center; overflow: hidden; }
+  .oi-slot img { max-width: 100%; max-height: 100%; object-fit: contain; display: none; }
+  .oi-slot.set { border-style: solid; }
+  .oi-slot.set img { display: block; }
+  .oi-slot.set span { display: none; }
+  .oi-slot span { font-size: 12px; color: var(--muted); }
+  .oi-color input { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
 
   .beat-info { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
   .beat-info b { color: var(--text); }
@@ -437,6 +445,21 @@
             <option value="teaser">Teaser (schnelle Kills vorweg, lauter Titel)</option></select></label>
           <label class="opt"><span>Intro-Text</span><input id="mIntro" maxlength="40" value="ZENOCITY" placeholder="leer = kein Titel"></label>
           <div class="note">„Auf den Beat“: Der erste Kill landet genau auf dem Drop, jeder weitere auf einem Takt. Geschnitten wird im Takt, mit Intro und Abblende. Die Vorschau oben zeigt die Clips ungeschnitten.</div>
+        </div>
+        <div class="card">
+          <h2>Eigenes Intro</h2>
+          <div class="own-intro">
+            <div class="oi-slot" id="oiChar"><img alt=""><span>Charakter</span></div>
+            <div class="oi-slot" id="oiLogo"><img alt=""><span>Fraktionslogo</span></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn small" id="oiPickChar">Charakter wählen</button>
+            <button class="btn small" id="oiPickLogo">Logo wählen</button>
+            <label class="oi-color" title="Farbe für Glow und Licht"><input type="color" id="oiColor" value="#cd1628"></label>
+            <button class="btn small" id="oiClear" hidden>Entfernen</button>
+          </div>
+          <div class="music-name" id="oiState" style="margin-top:8px"></div>
+          <div class="note">Screenshot von deinem Charakter wählen (am besten Foto-Modus, ganzer Körper, ohne HUD) – er wird automatisch freigestellt. Mit Fraktionslogo steht er im Clean-Intro groß vor dem Logo. Ohne beides kommt der normale Titel.</div>
         </div>
       </div>
       <div class="mcol">
@@ -716,6 +739,8 @@ window.kc = {
       case "plan_progress":
         $("tlMeta").textContent = `Kills suchen ${e.i} / ${e.n} …`;
         break;
+      case "intro_busy": $("oiState").textContent = e.text; $("oiState").classList.remove("set"); break;
+      case "intro_done": oiBusy = false; toast(e.msg); loadOwnIntro(); break;
       case "montage_done":
         state.lastMontage = e.path;
         $("mOpenLast").hidden = false;
@@ -1321,7 +1346,38 @@ $("detectMode").onchange = (e) => {
   if (state.settings) state.settings.detect_mode = mode;
 };
 
-window.addEventListener("pywebviewready", () => { renderClips(); renderMontage(); api().ready(); });
+// --- Eigenes Intro: Charakter vor Fraktionslogo --------------------------------------
+var oiBusy = false;
+async function loadOwnIntro() {
+  const r = await api().intro_info();
+  for (const [id, src] of [["oiChar", r.char], ["oiLogo", r.logo]]) {
+    const el = $(id), img = el.querySelector("img");
+    el.classList.toggle("set", !!src);
+    if (src) img.src = src; else img.removeAttribute("src");
+  }
+  $("oiColor").value = r.color;
+  $("oiClear").hidden = !(r.char || r.logo);
+  $("oiState").textContent = r.ready ? "Aktiv – das Clean-Intro zeigt dein Thumbnail"
+    : r.char || r.logo ? `Noch ${r.char ? "Logo" : "Charakter"} wählen` : "Nicht gesetzt – normaler Titel";
+  $("oiState").classList.toggle("set", r.ready);
+  pv.sig = "";
+}
+async function pickOwn(kind) {
+  if (oiBusy) return;
+  if (await api().intro_pick(kind)) {
+    oiBusy = true;
+    $("oiState").textContent = kind === "char" ? "Charakter freistellen …" : "Logo übernehmen …";
+  }
+}
+$("oiPickChar").onclick = () => pickOwn("char");
+$("oiPickLogo").onclick = () => pickOwn("logo");
+$("oiColor").addEventListener("change", async (e) => { await api().intro_color(e.target.value); pv.sig = ""; });
+$("oiClear").onclick = async () => {
+  if (!confirm("Eigenes Intro entfernen? Charakter und Logo werden gelöscht.")) return;
+  await api().intro_clear(); loadOwnIntro();
+};
+
+window.addEventListener("pywebviewready", () => { renderClips(); renderMontage(); loadOwnIntro(); api().ready(); });
 
 </script>
 </body>

@@ -43,7 +43,7 @@ ICON_FILE = Path(getattr(sys, "_MEIPASS", ROOT)) / "assets" / "killclip.ico"
 APP_ID = "einfachfelix.KillClip"
 WEB_DATA = Path(os.environ.get("LOCALAPPDATA", ROOT)) / "KillClip" / "webview"
 
-from killclip import autoedit, beats, clips, link, marker, montage, ncs, obs, preview, titlecard  # noqa: E402
+from killclip import autoedit, beats, clips, cutout, link, marker, montage, ncs, obs, preview, titlecard  # noqa: E402
 from killclip.batch import (KILLS_DIR, _load_manifest, find_clips, find_videos, is_own_extra,  # noqa: E402
                             retrim_many, scan_many)
 from killclip.config import Config, key_name  # noqa: E402
@@ -320,6 +320,74 @@ class Api:
                                                              Path(self._cfg.output_dir) / "Intro")}
         except Exception as exc:
             return {"ok": False, "msg": str(exc)}
+
+    # --- Eigenes Intro (Thumbnail: Charakter vor Fraktionslogo) ----------------------------
+    def _intro_dir(self) -> Path:
+        return Path(self._cfg.output_dir) / "Intro"
+
+    def intro_info(self):
+        from io import BytesIO
+        from PIL import Image
+        d = self._intro_dir()
+
+        def thumb(name):
+            if not (d / name).is_file():
+                return None
+            im = Image.open(d / name).convert("RGBA")
+            im.thumbnail((180, 180))
+            buf = BytesIO()
+            im.save(buf, "PNG")
+            return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+        char, logo = thumb(cutout.CHAR), thumb(cutout.LOGO)
+        return {"char": char, "logo": logo, "ready": bool(char and logo),
+                "color": cutout.read_meta(d).get("color") or "#cd1628", "dir": str(d)}
+
+    def intro_pick(self, kind: str):
+        res = self._window.create_file_dialog(
+            webview.FileDialog.OPEN, file_types=("Bilder (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", "Alle Dateien (*.*)"))
+        if not res:
+            return False
+        src = Path(res[0] if isinstance(res, (list, tuple)) else res)
+
+        def work():
+            d = self._intro_dir()
+            try:
+                if kind == "char":
+                    if not cutout.model_ready():
+                        last = [-1]
+
+                        def dl(f):
+                            if int(f * 50) != last[0]:
+                                last[0] = int(f * 50)
+                                self._emit(type="intro_busy", text=f"Freistell-Modell laden (einmalig, 178 MB) … {f * 100:.0f} %")
+                        self._emit(type="intro_busy", text="Freistell-Modell laden (einmalig, 178 MB) …")
+                        cutout.ensure_model(dl)
+                    self._emit(type="intro_busy", text="Charakter freistellen …")
+                    cutout.cut_character(src, d / cutout.CHAR)
+                    msg = "Charakter freigestellt"
+                else:
+                    cutout.prepare_logo(src, d / cutout.LOGO)
+                    cutout.write_meta(d, color=cutout.logo_color(d / cutout.LOGO))
+                    msg = "Logo übernommen"
+                self._emit(type="intro_done", ok=True, msg=msg)
+            except Exception as exc:
+                self._emit(type="intro_done", ok=False, msg=f"Intro-Bild fehlgeschlagen: {exc}")
+
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def intro_color(self, color: str):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color or ""):
+            return False
+        cutout.write_meta(self._intro_dir(), color=color.lower())
+        return True
+
+    def intro_clear(self):
+        d = self._intro_dir()
+        for name in (cutout.CHAR, cutout.LOGO, cutout.META):
+            (d / name).unlink(missing_ok=True)
+        return True
 
     def analyze_music(self, path: str, speed: float = 1.0):
         """Tempo + Drop für die Anzeige unter der Musik (bei Sped Up für die schnelle Version)."""
