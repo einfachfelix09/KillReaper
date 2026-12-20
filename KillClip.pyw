@@ -289,7 +289,7 @@ class Api:
         except Exception as exc:
             return {"ok": False, "msg": str(exc)}
 
-    def plan_preview(self, items: list, music: str, style: str, speed: float = 1.0, intro: str = "teaser"):
+    def plan_preview(self, items: list, music: str, style: str, speed: float = 1.0, intro: str = "clean"):
         """Schnittplan für „Vorschau“ – Kills suchen dauert beim ersten Mal ~1 s pro Clip."""
         self._preview_cancel.set()
         self._preview_cancel = cancel = threading.Event()
@@ -311,11 +311,13 @@ class Api:
             s["url"] = self._media.url(s["path"])
         return {"ok": True, **plan, "music_url": self._media.url(music)}
 
-    def title_preview(self, text: str, items: list):
+    def title_preview(self, text: str, items: list, intro: str = "clean"):
         """Standbild der Titelkarte für die Schnitt-Vorschau."""
         try:
             sub = autoedit.subtitle_for([{**it, "kills": it.get("kills") or [1]} for it in items])
-            return {"ok": True, "img": titlecard.preview_png(text, sub, self._cfg.preset)}
+            return {"ok": True, "img": titlecard.preview_png(text, sub, self._cfg.preset,
+                                                             "slam" if intro == "teaser" else "clean",
+                                                             Path(self._cfg.output_dir) / "Intro")}
         except Exception as exc:
             return {"ok": False, "msg": str(exc)}
 

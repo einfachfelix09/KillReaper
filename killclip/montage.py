@@ -136,7 +136,8 @@ def render(items: list[dict], out_dir: Path, music: str | None, music_vol: float
                 raise ValueError("Keine Clips übrig")
             done = autoedit.render(items, music, music_vol, game_vol, auto.get("style", "clean"),
                                    auto.get("intro", ""), auto.get("preset", "zenocity"), float(auto.get("pre_s", 10)),
-                                   tmp, target, log, progress, cancel, auto.get("intro_mode", "teaser"))
+                                   tmp, target, log, progress, cancel, auto.get("intro_mode", "clean"),
+                                   Path(out_dir) / "Intro")
             if done:
                 _copy_credit(credit_src, done)
                 progress({"pct": 100, "file": "", "index": len(items), "total": len(items), "eta": 0})

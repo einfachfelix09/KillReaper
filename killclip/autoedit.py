@@ -127,19 +127,21 @@ def _grid(times: list, step: float, until: float) -> list:
 
 
 HARD = ("fade", 0.04)          # „harter“ Schnitt auf den Beat (2 Frames, damit xfade/acrossfade sauber bleiben)
-INTROS = ("teaser", "titel", "kein")
+INTROS = ("clean", "teaser", "kein")      # "titel" (alter Name) = clean
 
 
 def _drop(ana: beatlib.Analysis, bars_g: list) -> float:
     return ana.main_drop or next((d for d, _ in sorted(ana.drops) if d >= 5.0), None) or _next(bars_g, 8.0)
 
 
-def plan(items: list[dict], ana: beatlib.Analysis, style: str = "clean", intro: str = "teaser"):
+def plan(items: list[dict], ana: beatlib.Analysis, style: str = "clean", intro: str = "clean"):
     """items: [{path, start, end, kills}] (kills in Clip-Sekunden).
 
     Gibt (Shots, Musik-Startpunkt, Titel-Fenster) zurück. Erster Kill des ersten Clips landet genau auf dem Drop.
+    Clean-Intro: 2–3 Takte ruhiger Anlauf im ersten Clip, Titel weich drüber, auf dem Drop wird das Bild scharf.
     Teaser-Intro: 2 Takte schnelle Kill-Schnitte auf den Beat, dann 1 Takt Anlauf mit Titel, dann Drop.
     """
+    intro = intro if intro in INTROS else "clean"
     beat, bar = ana.bar / 4, ana.bar
     main_kind, main_d = TRANSITIONS.get(style, TRANSITIONS["clean"])
     main_kind = main_kind or HARD[0]
@@ -167,8 +169,9 @@ def plan(items: list[dict], ana: beatlib.Analysis, style: str = "clean", intro: 
         if drop - lead_total < 0:                        # Drop zu früh im Song -> Teaser kürzen
             keep = max(0, int((drop - approach) // snip))
             teaser_src, lead_total = teaser_src[:keep], approach + keep * snip
-    elif intro == "titel":
-        approach = min(max(5.0, 4 * bar), 10.0, k0 - first["start"] - 0.05, drop)
+    elif intro == "clean":                               # ruhiger Anlauf, beginnt auf einem Takt
+        n_bars = 2 if 2 * bar >= 3.4 else 3
+        approach = min(n_bars * bar, 6.5, max(0.6, k0 - first["start"] - 0.05), drop)
         lead_total, snip = approach, 0
     else:                                                # kein Intro: ein Takt Anlauf, direkt rein
         approach = min(bar, max(0.6, k0 - first["start"] - 0.05), drop)
@@ -190,9 +193,11 @@ def plan(items: list[dict], ana: beatlib.Analysis, style: str = "clean", intro: 
         b = min(it["end"], a + snip)
         add(it["path"], a, b, [k] if a <= k <= b else [], cursor, cursor + snip, *HARD, game=0.55)
         cursor += snip
-    title = (cursor - offset, drop - offset - 0.12) if intro in ("teaser", "titel") else None
-    if intro == "titel":
-        title = (0.5, drop - offset - 0.4)
+    title = (cursor - offset, drop - offset - 0.12) if intro == "teaser" else None
+    if intro == "clean":                                 # Titel endet kurz vor dem Drop (Bild wird dann scharf)
+        title = (0.25, drop - offset - 0.06)
+        if title[1] - title[0] < 1.0:
+            title = None
 
     # --- Hauptteil
     for n, it in enumerate(items):
@@ -230,7 +235,7 @@ def plan(items: list[dict], ana: beatlib.Analysis, style: str = "clean", intro: 
 
 
 def preview_plan(items: list[dict], music: str, style: str, preset: str, pre_s: float,
-                 cancel: threading.Event, progress=None, intro: str = "teaser") -> dict:
+                 cancel: threading.Event, progress=None, intro: str = "clean") -> dict:
     """Schnittplan für die Vorschau in der App – dasselbe, was „Montage erstellen“ rendert."""
     ana = beatlib.analyze(music)
     items = prepare(items, preset, pre_s, cancel, progress)
@@ -244,7 +249,7 @@ def preview_plan(items: list[dict], music: str, style: str, preset: str, pre_s: 
                        "out_end": s.out_end, "kills": s.kills, "head": s.head, "kind": s.t_kind, "dur": s.t_dur,
                        "game": s.game} for s in shots],
             "offset": offset, "total": total, "bpm": ana.bpm, "beats": grid, "bars": bars, "drop": drop,
-            "title": title, "gain": ana.gain, "transition": style}
+            "title": title, "gain": ana.gain, "transition": style, "intro": intro if intro in INTROS else "clean"}
 
 
 def _run(args):
@@ -252,19 +257,29 @@ def _run(args):
     return run(args)
 
 
-def _render_shot(shot: Shot, dst: Path, enc: list):
+def _render_shot(shot: Shot, dst: Path, enc: list, focus: float | None = None):
+    """focus (Clean-Intro, nur erster Shot): bis zu diesem Zeitpunkt (= Drop) unscharf und etwas dunkler,
+    dann weich scharf; Spielsound bis dahin leiser."""
     from .montage import has_audio
     audio = has_audio(Path(shot.path))
     length = shot.src_end - shot.src_start
     flashes = "".join(f",eq=brightness=0.32:saturation=1.3:enable='between(t,{k:.3f},{k + FLASH_S:.3f})'"
                       for k in shot.kills)
+    vf = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=60"
+    af = f"volume={shot.game:.2f}"
+    if focus and focus > 0.3:
+        t1 = min(focus, length - 0.05)
+        t0 = max(0.05, t1 - 0.45)
+        vf += (f",split[fa][fb];[fa]trim=end={t1 + 0.1:.3f},gblur=sigma=16,eq=brightness=-0.05:saturation=0.75[fz];"
+               f"[fb]trim=start={t0:.3f},setpts=PTS-STARTPTS[fs];"
+               f"[fz][fs]xfade=transition=fade:duration={t1 - t0:.3f}:offset={t0:.3f}")
+        af = (f"volume='{shot.game:.2f}*if(lt(t,{t0:.3f}),0.45,"
+              f"if(lt(t,{t1:.3f}),0.45+0.55*(t-{t0:.3f})/{t1 - t0:.3f},1))':eval=frame")
     args = [clips.tool("ffmpeg"), "-v", "error", "-y", "-ss", f"{shot.src_start:.3f}", "-i", shot.path]
     if not audio:
         args += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     args += ["-t", f"{length:.3f}", "-map", "0:v:0", "-map", "0:a:0" if audio else "1:a:0",
-             "-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,"
-                    f"setsar=1,fps=60{flashes}",
-             "-af", f"volume={shot.game:.2f}",
+             "-vf", vf + flashes, "-af", af,
              *enc, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", str(dst)]
     _run(args)
 
@@ -293,7 +308,7 @@ def subtitle_for(items: list[dict]) -> str:
 
 def render(items: list[dict], music: str, music_vol: float, game_vol: float, style: str, intro_text: str,
            preset: str, pre_s: float, tmp: Path, target: Path, log, progress, cancel: threading.Event,
-           intro: str = "teaser") -> Path | None:
+           intro: str = "clean", own_dir: Path | None = None) -> Path | None:
     from .montage import encoder, X264
     ana = beatlib.analyze(music)
     log(f"Musik: {ana.bpm:.0f} BPM, Drop bei {ana.main_drop:.1f} s" if ana.main_drop else
@@ -305,8 +320,12 @@ def render(items: list[dict], music: str, music_vol: float, game_vol: float, sty
     if cancel.is_set():
         return None
 
+    intro = intro if intro in INTROS else "clean"
     shots, offset, title_win = plan(items, ana, style, intro)
     total = shots[-1].out_end
+    card_on = bool(intro_text.strip() and title_win and title_win[1] > title_win[0] + 0.3)
+    focus = title_win[1] + 0.06 if intro == "clean" and card_on else None   # = Drop im ersten Shot
+    fade_in = 0.8 if intro == "clean" else 0.3
     log(f"Schnittplan: {len(shots)} Schnitte, {total:.0f} s, Intro „{intro}“, Musik-Angleichung {ana.gain:.2f}×")
 
     parts = []
@@ -317,9 +336,9 @@ def render(items: list[dict], music: str, music_vol: float, game_vol: float, sty
                   "index": i + 1, "total": len(shots), "eta": None})
         part = tmp / f"s{i:04d}.mp4"
         try:
-            _render_shot(shot, part, encoder())
+            _render_shot(shot, part, encoder(), focus if i == 0 else None)
         except RuntimeError:
-            _render_shot(shot, part, X264)
+            _render_shot(shot, part, X264, focus if i == 0 else None)
         parts.append(part)
 
     progress({"pct": (steps - 1) / steps * 100, "file": "Übergänge, Musik, Intro …", "index": len(shots),
@@ -330,10 +349,11 @@ def render(items: list[dict], music: str, music_vol: float, game_vol: float, sty
     args += ["-ss", f"{offset:.3f}", "-stream_loop", "-1", "-i", music]
     m = len(parts)
     card = None
-    if intro_text.strip() and title_win and title_win[1] > title_win[0] + 0.3:
+    if card_on:
         progress({"pct": (steps - 1) / steps * 100, "file": "Titelkarte …", "index": len(shots),
                   "total": len(shots), "eta": None})
-        card = titlecard.render(intro_text, subtitle_for(items), title_win[1] - title_win[0], tmp / "title.mov", preset)
+        card = titlecard.render(intro_text, subtitle_for(items), title_win[1] - title_win[0], tmp / "title.mov", preset,
+                                "slam" if intro == "teaser" else "clean", own_dir)
         args += ["-itsoffset", f"{title_win[0]:.3f}", "-i", str(card)]
     graph, v, a = [], "[0:v]", "[0:a]"
     for i in range(1, m):
@@ -346,11 +366,11 @@ def render(items: list[dict], music: str, music_vol: float, game_vol: float, sty
         graph.append(f"{v}[{m + 1}:v]overlay=x=0:y=0:eof_action=pass:format=auto[vt]")
         v = "[vt]"
     fade_out = max(0.0, total - 1.5)
-    graph.append(f"{v}fade=t=in:st=0:d=0.3,fade=t=out:st={fade_out:.3f}:d=1.5,format=yuv420p[vout]")
+    graph.append(f"{v}fade=t=in:st=0:d={fade_in},fade=t=out:st={fade_out:.3f}:d=1.5,format=yuv420p[vout]")
     # Lautstärke angleichen: Musik auf Ziel-Lautheit (Regler = Feinanteil)
     # Spielsound: Spitzen (Schüsse, Voice) komprimieren, dann fest UNTER die Musik legen (-26 LUFS)
     graph.append(f"{a}acompressor=threshold=-30dB:ratio=6:attack=3:release=150,loudnorm=I=-26:TP=-4:LRA=7,aresample=48000,volume={game_vol:.3f}[game]")
-    graph.append(f"[{m}:a]aresample=48000,volume={music_vol * ana.gain:.3f},afade=t=in:st=0:d=0.3,"
+    graph.append(f"[{m}:a]aresample=48000,volume={music_vol * ana.gain:.3f},afade=t=in:st=0:d={fade_in},"
                  f"atrim=0:{total:.3f},afade=t=out:st={fade_out:.3f}:d=1.5[mus]")
     # fertiger Mix auf YouTube-Lautheit (-14 LUFS) – Verhältnis Musik/Spiel bleibt, nichts übersteuert
     graph.append("[game][mus]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9,"

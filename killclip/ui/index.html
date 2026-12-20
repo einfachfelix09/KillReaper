@@ -432,9 +432,9 @@
           <label class="opt"><span>Übergang</span><select id="mStyle">
             <option value="clean">Clean (Blende)</option><option value="flash">Flash (weiß)</option><option value="hart">Harter Schnitt</option></select></label>
           <label class="opt"><span>Intro</span><select id="mIntroMode">
-            <option value="teaser">Teaser (schnelle Kills, dann Titel, dann Drop)</option>
+            <option value="clean">Clean (Titel sanft, Bild wird auf dem Drop scharf)</option>
             <option value="kein">Kein Intro (direkt rein)</option>
-            <option value="titel">Nur Titel (länger, ruhig)</option></select></label>
+            <option value="teaser">Teaser (schnelle Kills vorweg, lauter Titel)</option></select></label>
           <label class="opt"><span>Intro-Text</span><input id="mIntro" maxlength="40" value="ZENOCITY" placeholder="leer = kein Titel"></label>
           <div class="note">„Auf den Beat“: Der erste Kill landet genau auf dem Drop, jeder weitere auf einem Takt. Geschnitten wird im Takt, mit Intro und Abblende. Die Vorschau oben zeigt die Clips ungeschnitten.</div>
         </div>
@@ -1110,7 +1110,7 @@ async function loadPlan() {
   const title = $("mIntro").value.trim();
   $("pvTitleImg").removeAttribute("src");
   if (title && r.title) {
-    const tp = await api().title_preview(title, items.map((it, i) => ({ ...it, kills: r.shots.find((s) => s.path === it.path)?.kills || [1] })));
+    const tp = await api().title_preview(title, items.map((it, i) => ({ ...it, kills: r.shots.find((s) => s.path === it.path)?.kills || [1] })), r.intro || "clean");
     if (tp.ok) $("pvTitleImg").src = tp.img;
   }
   return true;
@@ -1167,18 +1167,26 @@ function pvTick() {
     const fadeOut = Math.min(1, Math.max(0, (p.total - t) / 1.5));
     audio.volume = Math.min(1, $("mMusicVol").value / 100 * Math.min(1, p.gain || 1)) * fadeOut;
   }
-  const title = $("mIntro").value.trim(), win = p.title;
+  const title = $("mIntro").value.trim(), win = p.title, clean = p.intro !== "teaser";
+  const titleOn = !!(title && win && win[1] > win[0] + 0.3);
   let ta = 0;
-  if (title && win && win[1] > win[0] + 0.3) {
-    const f = Math.min(0.25, (win[1] - win[0]) / 4);
-    ta = t < win[0] ? 0 : t < win[0] + f ? (t - win[0]) / f : t < win[1] - f ? 1 : t < win[1] ? (win[1] - t) / f : 0;
+  if (titleOn) {
+    const len = win[1] - win[0];
+    const fi = clean ? Math.min(0.9, len * 0.35) : Math.min(0.25, len / 4), fo = clean ? Math.min(0.5, len * 0.22) : fi;
+    ta = t < win[0] ? 0 : t < win[0] + fi ? (t - win[0]) / fi : t < win[1] - fo ? 1 : t < win[1] ? (win[1] - t) / fo : 0;
   }
   $("pvTitle").style.opacity = ta;
-  if (win && pv.lastT < win[0] && t >= win[0] && $("pvTitleImg").src) {
+  if (!clean && win && pv.lastT < win[0] && t >= win[0] && $("pvTitleImg").src) {
     const el = $("pvTitle"); el.classList.remove("slam"); void el.offsetWidth; el.classList.add("slam");
     setTimeout(() => flash(0.6, 160), 140);
   }
-  $("pvBlack").style.opacity = Math.max(t < 0.3 ? 1 - t / 0.3 : 0, t > p.total - 1.5 ? (t - (p.total - 1.5)) / 1.5 : 0);
+  // Clean-Intro: Spielbild bis zum Drop unscharf, dann weich scharf
+  const drop = titleOn && clean ? win[1] + 0.06 : 0;
+  const fz = t < drop - 0.45 ? 1 : t < drop ? (drop - t) / 0.45 : 0;
+  const fs = fz > 0 ? `blur(${(fz * 7).toFixed(1)}px) brightness(${(1 - 0.08 * fz).toFixed(2)})` : "";
+  if (pv.fs !== fs) { pv.fs = fs; pv.vids.forEach((x) => { x.style.filter = fs; }); }
+  const fin = clean ? 0.8 : 0.3;
+  $("pvBlack").style.opacity = Math.max(t < fin ? 1 - t / fin : 0, t > p.total - 1.5 ? (t - (p.total - 1.5)) / 1.5 : 0);
   $("tlPlay") && ($("tlPlay").style.left = `${t / p.total * 100}%`);
   $("tlTime").textContent = `${fmtT(t)} / ${fmtT(p.total)}`;
   pv.lastT = t;
@@ -1204,7 +1212,8 @@ async function startPreview(from = 0) {
 function stopPreview(silent) {
   const was = pv.on;
   pv.on = false;
-  pv.vids.forEach((x) => { x.pause(); x.muted = true; });
+  pv.vids.forEach((x) => { x.pause(); x.muted = true; x.style.filter = ""; });
+  pv.fs = "";
   if (was || !silent) { audio.pause(); }
   if (state.music && audio.getAttribute("src") !== state.music.url) audio.src = state.music.url;   // normale Vorschau = Original
   $("pv").hidden = true; v.style.visibility = "";
