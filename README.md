@@ -1,10 +1,10 @@
 <img src="src-tauri/icons/icon.png" width="96" alt="">
 
-# Abzug
+# Fragkiste
 
 Windows-App, die FiveM-Kills von selbst als Clip speichert. Sie nimmt dauernd im Hintergrund auf, erkennt Kills im Bild und legt die Sekunden davor und danach ab. Gebaut für ZenoCity, geschrieben in Rust mit Tauri.
 
-Abzug ist der Nachfolger von KillClip. Die alte Python-Version liegt im Zweig [`python`](../../tree/python).
+Fragkiste ist der Nachfolger von KillClip. Die alte Python-Version liegt im Zweig [`python`](../../tree/python).
 
 ## Was die App kann
 
@@ -30,7 +30,7 @@ Alle Tasten lassen sich ändern.
 
 ## Fair Play
 
-Abzug ist ein reines Aufnahme-Werkzeug. Es liest nur das Bildschirmbild, wie OBS oder NVIDIA ShadowPlay. Es greift nicht in GTA, FiveM oder deren Speicher ein und schickt keine Eingaben ins Spiel.
+Fragkiste ist ein reines Aufnahme-Werkzeug. Es liest nur das Bildschirmbild, wie OBS oder NVIDIA ShadowPlay. Es greift nicht in GTA, FiveM oder deren Speicher ein und schickt keine Eingaben ins Spiel.
 
 ## Bauen
 
@@ -41,12 +41,12 @@ cd src-tauri
 cargo build --release
 ```
 
-Neben die fertige `abzug.exe` gehört ein Ordner `bin` mit `ffmpeg.exe` und `ffprobe.exe`. Die Kill-Meldung wird mit der Windows-Texterkennung auf Deutsch gelesen.
+Neben die fertige `fragkiste.exe` gehört ein Ordner `bin` mit `ffmpeg.exe` und `ffprobe.exe`. Die Kill-Meldung wird mit der Windows-Texterkennung auf Deutsch gelesen.
 
 - `cargo test --release` prüft Erkennung, Takt, Schnitte und Bibliothek.
 - `cargo test --release -- --ignored aufnahme` nimmt kurz den echten Bildschirm auf.
-- `abzug.exe --kills <dateien>` sucht Kills ohne Fenster, `--montage <job.json> <ordner>` rendert eine Montage.
-- `ABZUG_DATEN=<ordner>` trennt Einstellungen und Zwischenspeicher vom echten Profil.
+- `fragkiste.exe --kills <dateien>` sucht Kills ohne Fenster, `--montage <job.json> <ordner>` rendert eine Montage.
+- `FRAGKISTE_DATEN=<ordner>` trennt Einstellungen und Zwischenspeicher vom echten Profil.
 - `tools/icon.py` zeichnet das Icon.
 - `signieren.ps1 -Datei <exe>` signiert mit einem selbst ausgestellten Zertifikat. Windows warnt damit auf fremden PCs trotzdem.
 

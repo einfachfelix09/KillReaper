@@ -1,4 +1,4 @@
-//! Einstellungen in %APPDATA%\Abzug.
+//! Einstellungen in %APPDATA%\Fragkiste.
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ fn home(var: &str) -> PathBuf {
 
 impl Default for Config {
     fn default() -> Self {
-        let output = home("USERPROFILE").join("Videos").join("Abzug");
+        let output = home("USERPROFILE").join("Videos").join("Fragkiste");
         Config {
             music_dir: output.join("Musik"),
             output,
@@ -113,24 +113,26 @@ impl Default for Config {
 }
 
 pub fn dir() -> PathBuf {
-    std::env::var("ABZUG_DATEN").map(PathBuf::from).unwrap_or_else(|_| home("APPDATA").join("Abzug"))
+    std::env::var("FRAGKISTE_DATEN").map(PathBuf::from).unwrap_or_else(|_| home("APPDATA").join("Fragkiste"))
 }
 
-/// Die App hieß bis 26.12.2026 „Zeno Clips“: Einstellungen, Kill-Marken und Vorschaubilder übernehmen.
+/// Die App hieß früher „Zeno Clips“ und kurz „Abzug“: Einstellungen, Kill-Marken und Vorschaubilder übernehmen.
 fn adopt_old() {
-    if std::env::var_os("ABZUG_DATEN").is_some() {
+    if std::env::var_os("FRAGKISTE_DATEN").is_some() {
         return;
     }
     for new in [dir(), cache()] {
-        let old = new.with_file_name("ZenoClips");
-        if !new.exists() && old.is_dir() {
-            let _ = std::fs::rename(old, new);
+        for name in ["Abzug", "ZenoClips"] {
+            let old = new.with_file_name(name);
+            if !new.exists() && old.is_dir() {
+                let _ = std::fs::rename(old, &new);
+            }
         }
     }
 }
 
 pub fn cache() -> PathBuf {
-    std::env::var("ABZUG_DATEN").map(|d| PathBuf::from(d).join("cache")).unwrap_or_else(|_| home("LOCALAPPDATA").join("Abzug"))
+    std::env::var("FRAGKISTE_DATEN").map(|d| PathBuf::from(d).join("cache")).unwrap_or_else(|_| home("LOCALAPPDATA").join("Fragkiste"))
 }
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
