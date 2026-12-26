@@ -17,7 +17,7 @@ KillReaper ist der Nachfolger von KillClip. Die alte Python-Version liegt im Zwe
 - Für Discord kopieren: verkleinert den Clip auf die Dateigrenze und legt ihn in die Zwischenablage.
 - Aufräumen: alte Clips löschen, vorher auf Kills prüfen, Duplikate finden.
 
-Links zum Teilen brauchen einen passenden Server. Der ist noch nicht online.
+Es gibt keinen Upload und kein Konto, deine Clips bleiben auf deinem PC.
 
 | Taste | |
 |---|---|

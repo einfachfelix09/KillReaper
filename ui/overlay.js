@@ -51,7 +51,7 @@ function drawOptions() {
 const refresh = guard(async () => { info = await call('overview'); drawOptions(); await drawStatus(); });
 
 function card(it) {
-  const box = el('div', 'it'), pic = el('button', 'pic'), img = el('img'), link = el('button', 'link', it.meta.share ? 'Link kopieren' : 'Hochladen + Link');
+  const box = el('div', 'it'), pic = el('button', 'pic'), img = el('img');
   img.alt = '';
   call('thumb', { path: it.path }).then((p) => { img.src = T.core.convertFileSrc(p); }).catch(() => {});
   pic.append(img);
@@ -67,24 +67,12 @@ function card(it) {
     $('play').hidden = false;
     v.play().catch(() => {});
   };
-  link.dataset.path = it.path;
-  link.onclick = guard(async () => {
-    if (!it.meta.share) {
-      if (!info.user) return say('Melde dich zuerst in der App unter Einstellungen mit Discord an.', true);
-      link.disabled = true;
-      try {
-        it.meta.share = await call('upload', { path: it.path, title: k.length ? kills(k.length) : NAMES[it.kind] || 'Clip' });
-      } finally { link.disabled = false; link.textContent = it.meta.share ? 'Link kopieren' : 'Hochladen + Link'; }
-    }
-    await call('copy_text', { text: it.meta.share.url });
-    say('Link kopiert. Einfach in Discord einfügen.');
-  });
   const file = el('button', 'link main', 'Für Discord kopieren');
   file.onclick = guard(async () => {
     file.disabled = true; file.textContent = 'Wird vorbereitet …';
     try { await call('copy_file', { path: it.path }); say('Kopiert. In Discord Strg+V drücken.'); } finally { file.disabled = false; file.textContent = 'Für Discord kopieren'; }
   });
-  box.append(pic, file, link);
+  box.append(pic, file);
   return box;
 }
 const drawLast = guard(async () => {
@@ -121,5 +109,4 @@ on('overlay', (state) => {
 on('status', () => { if (open) drawStatus(); });
 on('config', () => { if (open) refresh(); });
 on('library', drawLast);
-on('upload', (p) => { const b = document.querySelector(`.link[data-path="${CSS.escape(p.path)}"]`); if (b?.disabled) b.textContent = `${p.text} ${p.value > 0 && p.value < 1 ? `${Math.round(p.value * 100)} %` : '…'}`; });
 setInterval(drawTime, 1000);

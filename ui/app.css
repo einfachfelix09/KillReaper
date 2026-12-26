@@ -236,8 +236,6 @@ input[type=range]{accent-color:var(--acc);width:100%}
 .tl-marks b i{position:relative;width:18px;height:18px;border-radius:2px;background:var(--kill);font-size:10px;display:flex;align-items:center;justify-content:center}
 .tl-marks b.is-death::before,.tl-marks b.is-death i{background:#808080}
 .vw-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.lg{width:360px;display:flex;flex-direction:column;gap:14px}
-.lg-code{font:600 36px var(--font);letter-spacing:.2em;text-align:center;padding:12px;background:var(--well);border-radius:2px}
 .zc-msgs{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .zc-msgs div{padding:10px 14px;border-radius:2px;background:var(--pop);border:1px solid rgba(255,255,255,.12);border-left:3px solid var(--acc);box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:420px}
 .zc-msgs .is-err{border-left-color:var(--err)}

@@ -182,7 +182,6 @@ function card(it) {
     if (it.kind !== 'montage') pic.append(add);
   }
   const cap = el('div', 'cap');
-  if (m.share) cap.append(icon('fa-link'));
   cap.append(el('b', '', title(it)), el('span', '', when(it).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')));
   c.append(pic, cap);
   c.title = it.name;
@@ -309,9 +308,7 @@ function drawPane(force) {
   fact('Ordner', it.folder);
   const name = el('p', 'pane-name', it.name); name.title = it.name;
   const acts = el('div', 'pane-acts');
-  const link = btn('fa-link', it.meta.share ? 'Link kopieren' : 'Hochladen und Link kopieren', () => shareLink(it));
-  link.id = 'paneLink'; link.disabled = sharing.has(it.path);
-  acts.append(btn('fa-copy', 'Für Discord kopieren', () => copyFile(it), 'zc-cta'), link, btn(pic ? 'fa-expand' : 'fa-crop-simple', pic ? 'Groß ansehen' : 'Öffnen und schneiden', () => openViewer(it)));
+  acts.append(btn('fa-copy', 'Für Discord kopieren', () => copyFile(it), 'zc-cta'), btn(pic ? 'fa-expand' : 'fa-crop-simple', pic ? 'Groß ansehen' : 'Öffnen und schneiden', () => openViewer(it)));
   if (!pic && it.kind !== 'montage') acts.append(btn(picks.includes(it.path) ? 'fa-check' : 'fa-scissors', picks.includes(it.path) ? 'In der Montage' : 'Zur Montage', () => togglePick(it.path)));
   const small = el('div', 'pane-two');
   small.append(btn('fa-folder-open', 'Im Explorer', guard(() => call('reveal', { path: it.path }))), btn('fa-trash', 'Löschen', removeSelected, 'zc-btn is-danger'));
@@ -386,7 +383,6 @@ function openMenu(x, y) {
   if (one) {
     add('fa-play', 'Öffnen', 'Enter', () => openViewer(one));
     add('fa-copy', 'Für Discord kopieren', 'Strg+C', () => copyFile(one));
-    add('fa-link', one.meta.share ? 'Link kopieren' : 'Hochladen und Link kopieren', '', () => shareLink(one));
     add('fa-folder-open', 'Im Explorer zeigen', '', guard(() => call('reveal', { path: one.path })));
     m.append(el('hr'));
   }
@@ -425,7 +421,7 @@ function step(e) {
 }
 addEventListener('keydown', (e) => {
   if (!$('menu').hidden && e.key === 'Escape') { closeMenu(); return; }
-  if (page !== 'clips' || cur || !$('login').hidden) return;
+  if (page !== 'clips' || cur) return;
   if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('search').focus(); return; }
   if (e.key === 'F5') { e.preventDefault(); load(); return; }
   if (['INPUT', 'SELECT'].includes(e.target.tagName)) return;
@@ -505,10 +501,6 @@ async function saveKills(kills) {
   cur.meta.scanned = true;
   drawMarks(); drawGrid();
 }
-function drawShare() {
-  $('vwShare').querySelector('span').textContent = cur.meta.share ? 'Link kopieren' : 'Hochladen und Link kopieren';
-  $('vwUnshare').hidden = !cur.meta.share;
-}
 const openViewer = guard(async (it) => {
   paneVideo()?.pause();
   cur = it;
@@ -517,9 +509,8 @@ const openViewer = guard(async (it) => {
   $('vwStage').replaceChildren();
   for (const id of ['vwTime', 'vwTrim', 'vwMark', 'vwScan']) $(id).hidden = pic;
   $('vwCopy').hidden = !pic;
-  $('vwShare').disabled = false;
   $('viewer').hidden = false;
-  drawShare(); drawMarks();
+  drawMarks();
   if (pic) { const i = el('img'); i.src = src(it.path); $('vwStage').append(i); return; }
   if (!it.meta.duration) it.meta = await call('details', { path: it.path });
   if (cur !== it) return;
@@ -585,20 +576,6 @@ $('vwFile').onclick = guard(async () => {
   b.disabled = true; t.textContent = 'Wird vorbereitet …';
   try { await call('copy_file', { path: cur.path }); say('Kopiert. In Discord Strg+V drücken.'); } finally { b.disabled = false; t.textContent = 'Für Discord kopieren'; }
 });
-const sharing = new Set();
-const shareLink = guard(async (it) => {
-  if (sharing.has(it.path)) return;
-  if (!it.meta.share) {
-    if (!info.user) { await login(); if (!info.user) return; }
-    sharing.add(it.path); drawPane(true); $('vwShare').disabled = cur === it;
-    try { it.meta.share = await call('upload', { path: it.path, title: title(it) }); } finally { sharing.delete(it.path); $('vwShare').disabled = false; if (cur === it) drawShare(); drawPane(true); }
-    drawGrid();
-  }
-  await call('copy_text', { text: it.meta.share.url });
-  say('Link kopiert. Einfach in Discord einfügen.');
-});
-$('vwShare').onclick = () => shareLink(cur);
-$('vwUnshare').onclick = guard(async () => { const it = cur; await call('unshare', { path: it.path }); it.meta.share = null; if (cur === it) drawShare(); drawGrid(); say('Link gelöscht'); });
 $('vwCopy').onclick = guard(async () => { await call('copy_image', { path: cur.path }); say('Bild kopiert'); });
 $('vwTrim').onclick = guard(async () => {
   $('vwTrim').disabled = true;
@@ -616,11 +593,6 @@ async function findKills(it) {
 $('vwScan').onclick = guard(async () => { const it = cur; await findKills(it); say(`${killText(it.meta.kills.length)} gefunden`); });
 $('vwDir').onclick = guard(() => call('reveal', { path: cur.path }));
 $('vwDel').onclick = guard(async () => { const p = cur.path; closeViewer(); await call('delete', { path: p }); say('In den Papierkorb verschoben'); await load(); });
-on('upload', (p) => {
-  const t = `${p.text} ${p.value > 0 && p.value < 1 ? `${Math.round(p.value * 100)} %` : '…'}`;
-  if (cur && cur.path === p.path) $('vwShare').querySelector('span').textContent = t;
-  if (paneKey === p.path && $('paneLink')) $('paneLink').querySelector('span').textContent = t;
-});
 
 // --- Montage ---
 const mt = { tall: false, height: 1080, music: null, own: [] };
@@ -860,8 +832,6 @@ function drawSettings() {
   const mon = info.monitors[c.monitor] || info.monitors[0] || { width: 0, height: 0 };
   const idx = (l) => l.map((x, i) => [i, Array.isArray(x) ? x[0] : x]);
   const cols = [[0, 'Egal'], ...idx(COLORS).slice(1)], cross = idx(COLORS);
-  const acc = el('button', 'val', info.user ? 'Abmelden' : 'Mit Discord anmelden');
-  acc.onclick = guard(async () => { if (info.user) { await call('logout'); info.user = null; } else await login(); drawSettings(); });
   $('set').replaceChildren(
     box('Aufnahme',
       opt('Puffer', 'Nimmt dauernd auf, gespeichert wird nur auf Taste oder Kill', sw(c.replay_on, flag('replay_on'))),
@@ -895,13 +865,8 @@ function drawSettings() {
       opt('Platz des Aufnahmepunkts', '', spot(c.badge_pos, num('badge_pos'))),
       el('p', 'hint', 'Einblendungen siehst nur du, in Clips und Bildern fehlen sie.')),
     box('Ton', opt('Spiel und PC', '', range(c.game_vol, 200, (v) => save({ game_vol: v }))), opt('Mikrofon aufnehmen', '', sw(c.mic_on, flag('mic_on'))), opt('Mikrofon', '', range(c.mic_vol, 300, (v) => save({ mic_vol: v })))),
-    box('Teilen', opt('Discord-Grenze', 'So groß darf eine Datei bei dir sein', sel(c.discord_mb, [[10, '10 MB (ohne Nitro)'], [50, '50 MB (Nitro Basic)'], [500, '500 MB (Nitro)']], num('discord_mb'))), opt(info.user ? `Angemeldet als ${info.user}` : 'Nicht angemeldet', 'Nur für Links nötig', acc), opt('Links verkleinern', 'Spielt dann flüssig direkt im Chat', sw(c.share_small, flag('share_small'))), el('p', 'hint', `KillReaper ${info.version} · Encoder ${info.encoder.replace('h264_', '').toUpperCase()}`)));
+    box('Discord', opt('Discord-Grenze', 'So groß darf eine Datei bei dir sein', sel(c.discord_mb, [[10, '10 MB (ohne Nitro)'], [50, '50 MB (Nitro Basic)'], [500, '500 MB (Nitro)']], num('discord_mb'))), el('p', 'hint', `KillReaper ${info.version} · Encoder ${info.encoder.replace('h264_', '').toUpperCase()}`)));
 }
-const login = guard(async () => {
-  try { info.user = await call('login'); say(`Angemeldet als ${info.user}`); } finally { $('login').hidden = true; $('loginCode').textContent = '····'; }
-});
-on('login-code', (c) => { $('loginCode').textContent = c; $('login').hidden = false; });
-$('loginHide').onclick = () => { $('login').hidden = true; };
 
 // --- Tasten ---
 const NAMED = { Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Pause: 'Pause', PrintScreen: 'PrintScreen' };

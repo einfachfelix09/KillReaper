@@ -60,8 +60,6 @@ pub struct Config {
     /// Prozent
     pub overlay_size: u32,
     pub overlay_dim: bool,
-    pub server: String,
-    pub share_small: bool,
     /// Was Discord an Dateien annimmt: 10 ohne Nitro, 50 oder 500 mit
     pub discord_mb: u32,
     pub music_dir: PathBuf,
@@ -105,8 +103,6 @@ impl Default for Config {
             overlay_pos: 1,
             overlay_size: 100,
             overlay_dim: true,
-            server: "https://clip.zenocity.cc".into(),
-            share_small: true,
             discord_mb: 10,
         }
     }

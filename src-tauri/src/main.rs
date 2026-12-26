@@ -7,11 +7,11 @@ mod ff;
 mod library;
 mod montage;
 mod recorder;
-mod share;
+mod discord;
 mod win;
 
 use config::Config;
-use library::{Item, Library, Meta, Share};
+use library::{Item, Library, Meta};
 use recorder::{Note, Recorder};
 use serde::Serialize;
 use serde_json::json;
@@ -56,7 +56,6 @@ struct Overview {
     config: Config,
     status: recorder::Status,
     monitors: Vec<win::Monitor>,
-    user: Option<String>,
     keys_failed: Vec<String>,
     encoder: &'static str,
     version: &'static str,
@@ -68,7 +67,6 @@ fn overview(app: State<App>) -> Overview {
         config: app.cfg(),
         status: app.rec.status(),
         monitors: win::monitors(),
-        user: share::token(&app.cfg().server).map(|t| t.1),
         keys_failed: app.keys.lock().unwrap().clone(),
         encoder: ff::encoder(),
         version: env!("CARGO_PKG_VERSION"),
@@ -83,8 +81,6 @@ fn status(app: State<App>) -> recorder::Status {
 #[tauri::command(async)]
 fn set_config(h: AppHandle, app: State<App>, mut config: Config) -> Res<Vec<String>> {
     config.clamp();
-    // Der Server ist keine Einstellung der Oberfläche
-    config.server = app.cfg().server;
     text(std::fs::create_dir_all(&config.output).map_err(Into::into))?;
     text(config.save())?;
     let old = std::mem::replace(&mut *app.cfg.lock().unwrap(), config.clone());
@@ -176,23 +172,18 @@ fn reveal(app: State<App>, path: Option<String>) -> Res<()> {
 }
 
 #[tauri::command(async)]
-fn copy_text(text: String) -> Res<()> {
-    arboard::Clipboard::new().and_then(|mut c| c.set_text(text)).map_err(|e| e.to_string())
-}
-
-#[tauri::command(async)]
 fn copy_image(app: State<App>, path: String) -> Res<()> {
     let img = image::open(app.file(&path)?).map_err(|e| e.to_string())?.to_rgba8();
     let (w, h) = (img.width() as usize, img.height() as usize);
     arboard::Clipboard::new().and_then(|mut c| c.set_image(arboard::ImageData { width: w, height: h, bytes: img.into_raw().into() })).map_err(|e| e.to_string())
 }
 
-/// Datei in die Zwischenablage: in Discord Strg+V, ganz ohne Server.
+/// Datei in die Zwischenablage: in Discord Strg+V.
 #[tauri::command(async)]
 fn copy_file(app: State<App>, path: String) -> Res<()> {
     let p = app.file(&path)?;
     let meta = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp4")) { text(app.lib.details(&p))? } else { app.lib.meta(&p) };
-    let f = if meta.duration > 0.0 { text(share::fit(&p, &meta, app.cfg().discord_mb))? } else { p };
+    let f = if meta.duration > 0.0 { text(discord::fit(&p, &meta, app.cfg().discord_mb))? } else { p };
     arboard::Clipboard::new().and_then(|mut c| c.set().file_list(&[f])).map_err(|e| e.to_string())
 }
 
@@ -209,49 +200,6 @@ fn toggle_record(app: State<App>) -> Res<bool> {
 #[tauri::command(async)]
 fn screenshot(h: AppHandle) {
     shoot(&h);
-}
-
-#[tauri::command(async)]
-fn login(h: AppHandle, app: State<App>) -> Res<String> {
-    let show = |c: &str| {
-        let _ = h.emit("login-code", c);
-    };
-    text(share::login(&app.cfg().server, open_url, show))
-}
-
-#[tauri::command(async)]
-fn logout() {
-    share::logout();
-}
-
-fn open_url(url: &str) {
-    if let Some(url) = share::safe_url(url) {
-        let _ = std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url.as_str()]).spawn();
-    }
-}
-
-#[tauri::command(async)]
-fn upload(h: AppHandle, app: State<App>, path: String, title: String) -> Res<Share> {
-    let p = app.file(&path)?;
-    let cfg = app.cfg();
-    let meta = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp4")) { text(app.lib.details(&p))? } else { app.lib.meta(&p) };
-    if let Some(s) = meta.share {
-        return Ok(s);
-    }
-    let s = text(share::upload(&cfg.server, &p, &meta, cfg.share_small, &title, |v, t| {
-        let _ = h.emit("upload", json!({ "path": path, "value": v, "text": t }));
-    }))?;
-    text(app.lib.update(&p, |m| m.share = Some(s.clone())))?;
-    Ok(s)
-}
-
-#[tauri::command(async)]
-fn unshare(app: State<App>, path: String) -> Res<()> {
-    let p = app.file(&path)?;
-    if let Some(s) = app.lib.meta(&p).share {
-        text(share::remove(&app.cfg().server, &s.id))?;
-    }
-    text(app.lib.update(&p, |m| m.share = None))
 }
 
 #[tauri::command(async)]
@@ -634,8 +582,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            overview, status, set_config, list, thumb, details, find_kills, set_kills, trim, delete, delete_many, reveal, copy_text, copy_image, clip_now, toggle_record, screenshot, login, logout, upload,
-            unshare, music, make_montage, cancel_montage, close_overlay, open_app, copy_file, find_twins, stop_twins
+            overview, status, set_config, list, thumb, details, find_kills, set_kills, trim, delete, delete_many, reveal, copy_image, clip_now, toggle_record, screenshot,
+            music, make_montage, cancel_montage, close_overlay, open_app, copy_file, find_twins, stop_twins
         ])
         .on_window_event(|w, e| {
             // Schließen = in die Taskleiste, der Puffer läuft weiter

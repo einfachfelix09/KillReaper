@@ -20,13 +20,6 @@ pub struct Meta {
     pub width: u32,
     pub height: u32,
     pub audio: bool,
-    pub share: Option<Share>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Share {
-    pub id: String,
-    pub url: String,
 }
 
 /// Mehrere Dateien mit demselben Inhalt; die erste ist die, die bleiben sollte.
@@ -248,9 +241,9 @@ impl Library {
     /// Gruppen doppelter Dateien, die beste zuerst. `step` liefert false zum Abbrechen.
     pub fn twins(&self, cfg: &Config, step: &dyn Fn(f64) -> bool) -> Result<Vec<Twins>> {
         let mut items = self.list(cfg);
-        // Behalten wird, was geteilt ist, dann was einsortiert ist, dann das ältere
+        // Behalten wird, was einsortiert ist, dann das ältere
         let own = [UNSORTED];
-        items.sort_by_key(|i| (i.meta.share.is_none(), own.contains(&i.folder.as_str()), !i.meta.scanned, i.time, i.path.len()));
+        items.sort_by_key(|i| (own.contains(&i.folder.as_str()), !i.meta.scanned, i.time, i.path.len()));
         let mut sizes: BTreeMap<u64, Vec<&Item>> = BTreeMap::new();
         for i in &items {
             sizes.entry(i.size).or_default().push(i);
@@ -296,7 +289,7 @@ impl Library {
                 }
             }
             if group.len() > 1 {
-                group.sort_by_key(|i| (i.meta.share.is_none(), own.contains(&i.folder.as_str()), std::cmp::Reverse(i.size)));
+                group.sort_by_key(|i| (own.contains(&i.folder.as_str()), std::cmp::Reverse(i.size)));
                 out.push(Twins { exact: false, paths: group.iter().map(|i| i.path.clone()).collect() });
             }
         }

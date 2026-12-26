@@ -1,11 +1,9 @@
-//! Kleine Windows-Helfer: Bildschirme, laufendes Spiel, freier Platz, geschützter Speicher.
-use anyhow::{anyhow, Result};
+//! Kleine Windows-Helfer: Bildschirme, laufendes Spiel, freier Platz.
 use serde::Serialize;
 use std::path::Path;
 use windows::core::{HSTRING, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, LocalFree, HLOCAL, HWND};
+use windows::Win32::Foundation::{CloseHandle, HWND};
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
-use windows::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB};
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -91,28 +89,4 @@ pub fn free_bytes(dir: &Path) -> u64 {
             Err(_) => u64::MAX,
         }
     }
-}
-
-fn dpapi(data: &[u8], protect: bool) -> Result<Vec<u8>> {
-    unsafe {
-        let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
-        let mut out = CRYPT_INTEGER_BLOB::default();
-        if protect {
-            CryptProtectData(&input, None, None, None, None, 0, &mut out)
-        } else {
-            CryptUnprotectData(&input, None, None, None, None, 0, &mut out)
-        }
-        .map_err(|e| anyhow!("Windows-Tresor: {e}"))?;
-        let v = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-        LocalFree(Some(HLOCAL(out.pbData as *mut _)));
-        Ok(v)
-    }
-}
-
-pub fn protect(data: &[u8]) -> Result<Vec<u8>> {
-    dpapi(data, true)
-}
-
-pub fn unprotect(data: &[u8]) -> Result<Vec<u8>> {
-    dpapi(data, false)
 }
