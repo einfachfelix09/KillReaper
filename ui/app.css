@@ -37,18 +37,18 @@ button:disabled{opacity:.4}
 .rec :is(.zc-cta,.rec-b) i{width:14px;text-align:center;font-size:13px}
 .rec kbd{margin-left:auto}
 .rec .zc-cta kbd{background:rgba(0,0,0,.14);color:var(--on-acc)}
-.side-mid{flex:1;min-height:0;overflow-y:auto;padding:4px 4px 8px 12px}
+.side-mid{flex:1;min-height:0;overflow:hidden auto;padding:4px 4px 8px 12px}
 .side h3{display:flex;align-items:center;justify-content:space-between;height:28px;margin-top:14px;padding:0 4px 0 12px;font-size:13px;font-weight:600;color:var(--t3)}
 .side h3 button{width:24px;height:24px;border-radius:2px;font-size:11px}
 .side h3 button:hover{background:var(--fill2);color:#fff}
-.side :is(#navKinds,.dir,.side-foot)>button{display:flex;align-items:center;gap:12px;width:100%;height:32px;padding:0 10px 0 12px;border-radius:2px;color:var(--t2);text-align:left}
-.side :is(#navKinds,.dir,.side-foot)>button>i{width:16px;text-align:center;font-size:13px;color:var(--t3)}
+.side :is(.kinds,.dir,.side-foot)>button{display:flex;align-items:center;gap:12px;width:100%;height:32px;padding:0 10px 0 12px;border-radius:2px;color:var(--t2);text-align:left}
+.side :is(.kinds,.dir,.side-foot)>button>i{width:16px;text-align:center;font-size:13px;color:var(--t3)}
 .side button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side :is(#navKinds,.dir,.side-foot) span{flex:1}
+.side :is(.kinds,.dir,.side-foot) span{flex:1}
 .side em{font-style:normal;font-size:12px;color:var(--t3)}
-.side :is(#navKinds,.dir,.side-foot)>button:hover{background:var(--fill);color:var(--t1)}
-.side :is(#navKinds,.dir,.side-foot)>.is-on{background:var(--sel);color:#fff}
-.side :is(#navKinds,.dir,.side-foot)>.is-on>i{color:var(--acc)}
+.side :is(.kinds,.dir,.side-foot)>button:hover{background:var(--fill);color:var(--t1)}
+.side :is(.kinds,.dir,.side-foot)>.is-on{background:var(--sel);color:#fff}
+.side :is(.kinds,.dir,.side-foot)>.is-on>i{color:var(--acc)}
 .side-foot{padding:8px 12px 12px;border-top:1px solid var(--line)}
 #pickCount{padding:0 7px;border-radius:9px;background:var(--acc-bg);color:var(--on-acc)}
 
@@ -283,11 +283,11 @@ img:not([src]){visibility:hidden}
 main{background:radial-gradient(ellipse 60% 22% at 50% 0,rgba(255,255,255,.05),transparent 72%)}
 .zc-bar h1{font-weight:700;font-size:26px;letter-spacing:.03em;text-transform:uppercase}
 .pane h2{font-weight:700;letter-spacing:.02em}
-.zc-cta,.rec-b,.side :is(#navKinds,.dir,.side-foot)>button{font-weight:500}
+.zc-cta,.rec-b,.side :is(.kinds,.dir,.side-foot)>button{font-weight:500}
 .zc-cta{font-weight:600;box-shadow:0 4px 22px rgba(255,255,255,.08)}
 .zc-sec{font-family:var(--head)}
 .day.zc-sec::before,.box>.zc-sec::before{content:'';width:7px;height:7px;rotate:45deg;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.55)}
-.side :is(#navKinds,.dir,.side-foot)>.is-on{background:var(--chev) left/92px 100% no-repeat,radial-gradient(circle 150px at -26px 60%,rgba(255,255,255,.24),transparent),rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.side :is(.kinds,.dir,.side-foot)>.is-on{background:var(--chev) left/92px 100% no-repeat,radial-gradient(circle 150px at -26px 60%,rgba(255,255,255,.24),transparent),rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 .cl-row,.row{background:var(--chev) left/110px 100% no-repeat,var(--layer);box-shadow:inset 0 0 0 1px var(--line);border:0}
 .cl-row{margin-bottom:5px}
 .cl-row:hover{background:var(--chev) left/110px 100% no-repeat,var(--pop)}
