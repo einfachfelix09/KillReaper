@@ -2,13 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Fragkiste</title>
+<title>KillReaper</title>
 <link rel="stylesheet" href="fontawesome/css/all.min.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div class="app">
 <nav class="side" id="nav">
+  <div class="brand"><img src="logo.png" alt=""><b>KILL<span>REAPER</span></b></div>
   <div class="rec">
     <div class="zc-live" id="live"><i></i><span>Startet</span></div>
     <button class="zc-cta" id="doClip"><i class="fa-solid fa-bolt"></i><span>Clip sichern</span><kbd id="kClip"></kbd></button>
@@ -17,7 +18,7 @@
   </div>
   <div class="side-mid">
     <div id="navKinds"></div>
-    <h3>Ordner<button id="addDir" title="Ordner hinzufügen" aria-label="Ordner hinzufügen"><i class="fa-solid fa-plus"></i></button></h3>
+    <h3><button id="foldDirs" aria-expanded="true"><i class="fa-solid fa-chevron-down"></i>Ordner</button><button id="addDir" title="Ordner hinzufügen" aria-label="Ordner hinzufügen"><i class="fa-solid fa-plus"></i></button></h3>
     <div id="navDirs"></div>
   </div>
   <div class="side-foot">

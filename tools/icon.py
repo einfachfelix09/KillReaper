@@ -1,48 +1,52 @@
-"""Zeichnet das App-Icon (Abzugsbügel, Abzug, Aufnahmepunkt) nach src-tauri/icons."""
-import math
+"""Baut icon.png, icon.ico und das Logo der Oberfläche aus den Bildern von tools/logo.py.
+
+python tools/icon.py <gross.png> <klein.png>
+Bis 32 Pixel wird das KR flach auf eine dunkle Platte gezeichnet, das Metall wäre dort nur Rauschen.
+"""
+import io
+import struct
+import sys
 from pathlib import Path
+
 from PIL import Image, ImageDraw
 
-S = 2048
-OUT = Path(__file__).resolve().parent.parent / 'src-tauri' / 'icons'
+ZIEL = Path(__file__).parent.parent
+FLACH = [([(0, 5), (1.25, 5), (1.25, 0), (0, -1.2)], '#a9adb6'),
+         ([(2.45, 5), (4.0, 5), (2.8, 2.5), (4.0, 0), (2.45, 0), (1.4, 2.1), (1.4, 2.9)], '#ffffff'),
+         ([(4.4, 0), (4.4, 5), (7.2, 5), (8.0, 4.2), (8.0, 2.7), (7.3, 1.9), (5.65, 1.9), (5.65, 2.95), (6.75, 2.95), (6.75, 3.9), (5.65, 3.9),
+           (5.65, 0)], '#ffffff'),
+         ([(6.0, 1.7), (7.3, 1.7), (8.3, -1.2), (7.0, 0)], '#a9adb6')]
 
 
-def curve(p, n=160):
-    (a, b, c, d) = p
-    for i in range(n + 1):
-        t = i / n
-        u = 1 - t
-        yield t, *(u**3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t**3 * d[k] for k in (0, 1))
+def quadrat(bild, luft):
+    b = bild.crop(bild.getbbox())
+    s = round(max(b.size) * (1 + luft))
+    q = Image.new('RGBA', (s, s))
+    q.paste(b, ((s - b.width) // 2, (s - b.height) // 2))
+    return q
 
 
-def draw():
-    top, bottom = (150, 66, 240), (92, 26, 176)
-    bg = Image.new('RGB', (1, S))
-    for y in range(S):
-        bg.putpixel((0, y), tuple(round(a + (b - a) * y / S) for a, b in zip(top, bottom)))
-    mask = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((64, 64, S - 64, S - 64), 440, fill=255)
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    im.paste(bg.resize((S, S)), (0, 0), mask)
-    d = ImageDraw.Draw(im)
-    ink = (255, 255, 255, 255)
-    # Rahmen oben und Bügel darunter
-    d.rounded_rectangle((400, 440, 1648, 1610), 600, outline=ink, width=150)
-    d.rectangle((400, 440, 1000, 1000), fill=(0, 0, 0, 0))
-    d.rectangle((1000, 440, 1648, 1000), fill=(0, 0, 0, 0))
-    im.paste(bg.resize((S, S)).crop((400, 440, 1649, 1001)), (400, 440))
-    d.rectangle((400, 520, 550, 1010), fill=ink)
-    d.rectangle((1498, 520, 1648, 1010), fill=ink)
-    d.rounded_rectangle((310, 440, 1738, 610), 85, fill=ink)
-    # Abzug, nach unten schmaler
-    for t, x, y in curve([(900, 580), (740, 820), (770, 1090), (1000, 1270)]):
-        r = 115 - 50 * t
-        d.ellipse((x - r, y - r, x + r, y + r), fill=ink)
-    d.ellipse((1075, 790, 1365, 1080), fill=(255, 72, 88, 255))
-    return im
+def flach(s):
+    n = 1024
+    b = Image.new('RGBA', (n, n))
+    d = ImageDraw.Draw(b)
+    d.rounded_rectangle((0, 0, n - 1, n - 1), n * 0.16, '#1b1c20', '#6d7079', n // 28)
+    k = n * 0.80 / 9.0
+    for p, f in FLACH:
+        d.polygon([(n / 2 + (x + 0.12 * y - 4.35) * k, n / 2 - (y - 1.9) * k * 1.22) for x, y in p], f)
+    return b.resize((s, s), Image.LANCZOS)
 
 
-im = draw()
-im.resize((512, 512), Image.LANCZOS).save(OUT / 'icon.png')
-sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-im.resize((256, 256), Image.LANCZOS).save(OUT / 'icon.ico', sizes=[(s, s) for s in sizes])
+gross, klein = (Image.open(p).convert('RGBA') for p in sys.argv[1:3])
+voll, dicht = quadrat(gross, 0.02), quadrat(klein, 0.02)
+icons = ZIEL / 'src-tauri/icons'
+dicht.resize((512, 512), Image.LANCZOS).save(icons / 'icon.png', optimize=True)
+voll.resize((512, 512), Image.LANCZOS).save(ZIEL / 'ui/logo.png', optimize=True)
+bilder = [(s, flach(s) if s <= 32 else dicht.resize((s, s), Image.LANCZOS)) for s in (16, 20, 24, 32, 48, 64, 128, 256)]
+kopf, daten = struct.pack('<HHH', 0, 1, len(bilder)), b''
+for s, b in bilder:
+    roh = io.BytesIO()
+    b.save(roh, 'PNG')
+    kopf += struct.pack('<BBBBHHII', s % 256, s % 256, 0, 0, 1, 32, len(roh.getvalue()), 6 + 16 * len(bilder) + len(daten))
+    daten += roh.getvalue()
+(icons / 'icon.ico').write_bytes(kopf + daten)

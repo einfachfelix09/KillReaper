@@ -52,6 +52,23 @@ function show(p) {
   if (p === 'clean') drawClean(true);
   if (p === 'settings') refreshInfo().then(drawSettings);
 }
+const SEP = ' › ', folded = new Set(JSON.parse(localStorage.folded || '[]'));
+const inFolder = (i, d) => i.folder === d || i.folder.startsWith(d + SEP);
+function fold(d) {
+  if (!folded.delete(d)) folded.add(d);
+  localStorage.folded = JSON.stringify([...folded]);
+  drawNav();
+}
+$('foldDirs').onclick = () => fold('');
+const binNote = (l) => l.reduce((n, i) => n + i.size, 0) > 40e9 ? '\n\nAchtung: So viel passt vielleicht nicht in den Papierkorb. Dann ist ein Teil endgültig weg.' : '';
+const removeFolder = guard(async (d) => {
+  const l = items.filter((i) => inFolder(i, d)), kills = l.filter((i) => killsOf(i) > 0).length;
+  if (!l.length) return;
+  const text = `Ordner „${d}“ löschen?\n\n${l.length} ${l.length === 1 ? 'Datei' : 'Dateien'} (${mb(l.reduce((n, i) => n + i.size, 0))}) ${l.length === 1 ? 'kommt' : 'kommen'} in den Papierkorb${kills ? `, davon ${kills} mit Kills` : ''}. Unterordner sind dabei.${binNote(l)}`;
+  if (!await T.dialog.confirm(text, { title: 'KillReaper', kind: 'warning', okLabel: 'Ordner löschen', cancelLabel: 'Abbrechen' })) return;
+  say('Wird gelöscht …');
+  try { await call('delete_many', { paths: l.map((i) => i.path) }); say(`„${d}“ liegt im Papierkorb.`); } finally { await load(); }
+});
 function drawNav() {
   const item = (label, ic, n, on, fn) => {
     const b = el('button', on ? 'is-on' : '');
@@ -63,8 +80,34 @@ function drawNav() {
   const lib = page === 'clips';
   $('navKinds').replaceChildren(...KINDS.map(([k, name, ic]) => item(name, ic, items.filter((i) => isKind(i, k)).length, lib && folder == null && filter === k, () => { filter = k; folder = null; })));
   const dirs = new Map();
-  for (const i of items) dirs.set(i.folder, (dirs.get(i.folder) || 0) + 1);
-  $('navDirs').replaceChildren(...[...dirs].sort((a, b) => a[0].localeCompare(b[0], 'de')).map(([d, n]) => item(d, 'fa-folder', n, lib && folder === d, () => { folder = d; filter = ''; })));
+  for (const i of items) {
+    const parts = i.folder.split(SEP);
+    parts.forEach((_, k) => { const d = parts.slice(0, k + 1).join(SEP); dirs.set(d, (dirs.get(d) || 0) + 1); });
+  }
+  const all = [...dirs.keys()].sort((a, b) => a.localeCompare(b, 'de'));
+  $('foldDirs').setAttribute('aria-expanded', !folded.has(''));
+  $('navDirs').replaceChildren(...folded.has('') ? [] : all.filter((d) => ![...folded].some((f) => d.startsWith(f + SEP))).map((d) => {
+    const parts = d.split(SEP), row = el('div', 'dir');
+    const b = item(parts.at(-1), 'fa-folder', dirs.get(d), lib && folder === d, () => { folder = d; filter = ''; });
+    b.title = d;
+    row.style.setProperty('--deep', parts.length - 1);
+    row.append(b);
+    if (all.some((x) => x.startsWith(d + SEP))) {
+      const f = el('button', 'dir-fold');
+      f.append(icon('fa-chevron-down'));
+      f.title = f.ariaLabel = folded.has(d) ? 'Ausklappen' : 'Einklappen';
+      f.setAttribute('aria-expanded', !folded.has(d));
+      f.onclick = () => fold(d);
+      row.append(f);
+    }
+    const x = el('button', 'dir-del');
+    x.append(icon('fa-trash'));
+    x.title = x.ariaLabel = `Ordner „${parts.at(-1)}“ löschen`;
+    x.onclick = () => removeFolder(d);
+    row.append(x);
+    row.oncontextmenu = (e) => { e.preventDefault(); folderMenu(e.clientX, e.clientY, d); };
+    return row;
+  }));
   document.querySelectorAll('.side-foot button').forEach((b) => b.classList.toggle('is-on', b.dataset.page === page));
 }
 document.querySelector('.side-foot').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.page); };
@@ -157,7 +200,7 @@ function line(it) {
 const ORDER = { time: (a, b) => b.time - a.time, old: (a, b) => a.time - b.time, kills: (a, b) => killsOf(b) - killsOf(a) || b.time - a.time, size: (a, b) => b.size - a.size, name: (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }) };
 function drawGrid() {
   const q = $('search').value.trim().toLowerCase(), grid = $('grid'), top = grid.scrollTop;
-  shown = items.filter((i) => (folder == null ? isKind(i, filter) : i.folder === folder)
+  shown = items.filter((i) => (folder == null ? isKind(i, filter) : inFolder(i, folder))
     && (!q || `${i.name} ${title(i)} ${when(i).toLocaleDateString('de-DE')} ${i.folder}`.toLowerCase().includes(q))).sort(ORDER[sort]);
   for (const p of [...chosen]) if (!shown.some((i) => i.path === p)) chosen.delete(p);
   $('libName').textContent = folder ?? KINDS.find((k) => k[0] === filter)[1];
@@ -316,7 +359,7 @@ const copyFile = guard(async (it) => { say('Wird vorbereitet …'); await call('
 const removeSelected = guard(async () => {
   const l = selected();
   if (!l.length) return;
-  if (!await T.dialog.confirm(l.length === 1 ? `„${l[0].name}“ in den Papierkorb verschieben?` : `${l.length} Dateien in den Papierkorb verschieben?`, { title: 'Fragkiste', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
+  if (!await T.dialog.confirm(l.length === 1 ? `„${l[0].name}“ in den Papierkorb verschieben?` : `${l.length} Dateien in den Papierkorb verschieben?`, { title: 'KillReaper', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
   try { for (const it of l) await call('delete', { path: it.path }); } finally { await load(); }
 });
 function pickSelected() {
@@ -324,9 +367,21 @@ function pickSelected() {
   drawPicks(); drawGrid(); drawPane(true);
 }
 
+const addMenu = (ic, name, key, fn, cls = '') => { const b = el('button', cls); b.append(icon(ic), el('span', '', name), el('em', '', key)); b.onclick = () => { closeMenu(); fn(); }; $('menu').append(b); };
+function placeMenu(x, y) {
+  const m = $('menu');
+  m.hidden = false;
+  m.style.left = `${Math.min(x, innerWidth - m.offsetWidth - 8)}px`;
+  m.style.top = `${Math.min(y, innerHeight - m.offsetHeight - 8)}px`;
+}
+function folderMenu(x, y, d) {
+  $('menu').replaceChildren();
+  addMenu('fa-folder-open', 'Im Explorer zeigen', '', guard(() => call('reveal', { path: items.find((i) => inFolder(i, d)).path })));
+  addMenu('fa-trash', 'Ordner löschen', '', () => removeFolder(d), 'is-danger');
+  placeMenu(x, y);
+}
 function openMenu(x, y) {
-  const l = selected(), one = l.length === 1 ? l[0] : null, m = $('menu');
-  const add = (ic, name, key, fn, cls = '') => { const b = el('button', cls); b.append(icon(ic), el('span', '', name), el('em', '', key)); b.onclick = () => { closeMenu(); fn(); }; m.append(b); };
+  const l = selected(), one = l.length === 1 ? l[0] : null, m = $('menu'), add = addMenu;
   m.replaceChildren();
   if (one) {
     add('fa-play', 'Öffnen', 'Enter', () => openViewer(one));
@@ -337,9 +392,7 @@ function openMenu(x, y) {
   }
   if (l.some((i) => i.kind !== 'bild' && i.kind !== 'montage')) add('fa-scissors', 'Zur Montage', '', pickSelected);
   add('fa-trash', 'Löschen', 'Entf', removeSelected, 'is-danger');
-  m.hidden = false;
-  m.style.left = `${Math.min(x, innerWidth - m.offsetWidth - 8)}px`;
-  m.style.top = `${Math.min(y, innerHeight - m.offsetHeight - 8)}px`;
+  placeMenu(x, y);
 }
 function closeMenu() { $('menu').hidden = true; }
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
@@ -388,7 +441,7 @@ addEventListener('keydown', (e) => {
 const load = guard(async () => {
   items = await call('list');
   picks = picks.filter((p) => items.some((i) => i.path === p));
-  if (folder != null && !items.some((i) => i.folder === folder)) folder = null;
+  if (folder != null && !items.some((i) => inFolder(i, folder))) folder = null;
   drawNav(); drawGrid(); drawPicks(); chooseFirst(); drawPane(true);
   if (page === 'montage') drawMontage();
   if (page === 'clean' && !cl.busy) drawClean();
@@ -724,7 +777,7 @@ $('clDel').onclick = guard(async () => {
   }
   const note = [kept ? `${kept} mit Kills ${kept === 1 ? 'bleibt' : 'bleiben'}.` : '', failed ? `${failed} nicht prüfbar, ${failed === 1 ? 'bleibt' : 'bleiben'} auch.` : ''].filter(Boolean).join(' ');
   if (!l.length) { say(`Nichts zu löschen. ${note}`); return; }
-  if (!await T.dialog.confirm(`${l.length} ${l.length === 1 ? 'Datei' : 'Dateien'} (${mb(l.reduce((n, i) => n + i.size, 0))}) in den Papierkorb verschieben?${note ? `\n\n${note}` : ''}\n\nDer Platz wird erst frei, wenn du den Papierkorb leerst.`, { title: 'Fragkiste', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
+  if (!await T.dialog.confirm(`${l.length} ${l.length === 1 ? 'Datei' : 'Dateien'} (${mb(l.reduce((n, i) => n + i.size, 0))}) in den Papierkorb verschieben?${binNote(l)}${note ? `\n\n${note}` : ''}\n\nDer Platz wird erst frei, wenn du den Papierkorb leerst.`, { title: 'KillReaper', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
   cleanBusy(true);
   let done = 0;
   try {
@@ -842,7 +895,7 @@ function drawSettings() {
       opt('Platz des Aufnahmepunkts', '', spot(c.badge_pos, num('badge_pos'))),
       el('p', 'hint', 'Einblendungen siehst nur du, in Clips und Bildern fehlen sie.')),
     box('Ton', opt('Spiel und PC', '', range(c.game_vol, 200, (v) => save({ game_vol: v }))), opt('Mikrofon aufnehmen', '', sw(c.mic_on, flag('mic_on'))), opt('Mikrofon', '', range(c.mic_vol, 300, (v) => save({ mic_vol: v })))),
-    box('Teilen', opt('Discord-Grenze', 'So groß darf eine Datei bei dir sein', sel(c.discord_mb, [[10, '10 MB (ohne Nitro)'], [50, '50 MB (Nitro Basic)'], [500, '500 MB (Nitro)']], num('discord_mb'))), opt(info.user ? `Angemeldet als ${info.user}` : 'Nicht angemeldet', 'Nur für Links nötig', acc), opt('Links verkleinern', 'Spielt dann flüssig direkt im Chat', sw(c.share_small, flag('share_small'))), el('p', 'hint', `Fragkiste ${info.version} · Encoder ${info.encoder.replace('h264_', '').toUpperCase()}`)));
+    box('Teilen', opt('Discord-Grenze', 'So groß darf eine Datei bei dir sein', sel(c.discord_mb, [[10, '10 MB (ohne Nitro)'], [50, '50 MB (Nitro Basic)'], [500, '500 MB (Nitro)']], num('discord_mb'))), opt(info.user ? `Angemeldet als ${info.user}` : 'Nicht angemeldet', 'Nur für Links nötig', acc), opt('Links verkleinern', 'Spielt dann flüssig direkt im Chat', sw(c.share_small, flag('share_small'))), el('p', 'hint', `KillReaper ${info.version} · Encoder ${info.encoder.replace('h264_', '').toUpperCase()}`)));
 }
 const login = guard(async () => {
   try { info.user = await call('login'); say(`Angemeldet als ${info.user}`); } finally { $('login').hidden = true; $('loginCode').textContent = '····'; }

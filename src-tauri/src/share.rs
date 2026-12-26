@@ -35,7 +35,7 @@ fn agent() -> ureq::Agent {
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_global(Some(Duration::from_secs(300)))
-        .user_agent(concat!("Fragkiste/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("KillReaper/", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }

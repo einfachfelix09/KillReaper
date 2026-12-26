@@ -1,10 +1,10 @@
-<img src="src-tauri/icons/icon.png" width="96" alt="">
+<img src="ui/logo.png" width="180" alt="">
 
-# Fragkiste
+# KillReaper
 
 Windows-App, die FiveM-Kills von selbst als Clip speichert. Sie nimmt dauernd im Hintergrund auf, erkennt Kills im Bild und legt die Sekunden davor und danach ab. Gebaut für ZenoCity, geschrieben in Rust mit Tauri.
 
-Fragkiste ist der Nachfolger von KillClip. Die alte Python-Version liegt im Zweig [`python`](../../tree/python).
+KillReaper ist der Nachfolger von KillClip. Die alte Python-Version liegt im Zweig [`python`](../../tree/python).
 
 ## Was die App kann
 
@@ -12,7 +12,7 @@ Fragkiste ist der Nachfolger von KillClip. Die alte Python-Version liegt im Zwei
 - Die letzten Sekunden oder Minuten auf Taste sichern, dazu lange Aufnahmen und Bilder.
 - Immer der ganze Bildschirm, 720p, 1080p oder 1440p, 30 oder 60 Bilder pro Sekunde, über die Grafikkarte.
 - Overlay im Spiel mit einstellbarem Platz. Einblendungen siehst nur du, in Clips fehlen sie.
-- Bibliothek mit Ordnern, Suche, Vorschau und Schnitt.
+- Bibliothek mit Ordnerbaum (einklappen, ganze Ordner löschen), Suche, Vorschau und Schnitt.
 - Montagen im Takt der Musik, 16:9 oder 9:16.
 - Für Discord kopieren: verkleinert den Clip auf die Dateigrenze und legt ihn in die Zwischenablage.
 - Aufräumen: alte Clips löschen, vorher auf Kills prüfen, Duplikate finden.
@@ -30,7 +30,7 @@ Alle Tasten lassen sich ändern.
 
 ## Fair Play
 
-Fragkiste ist ein reines Aufnahme-Werkzeug. Es liest nur das Bildschirmbild, wie OBS oder NVIDIA ShadowPlay. Es greift nicht in GTA, FiveM oder deren Speicher ein und schickt keine Eingaben ins Spiel.
+KillReaper ist ein reines Aufnahme-Werkzeug. Es liest nur das Bildschirmbild, wie OBS oder NVIDIA ShadowPlay. Es greift nicht in GTA, FiveM oder deren Speicher ein und schickt keine Eingaben ins Spiel.
 
 ## Bauen
 
@@ -41,13 +41,13 @@ cd src-tauri
 cargo build --release
 ```
 
-Neben die fertige `fragkiste.exe` gehört ein Ordner `bin` mit `ffmpeg.exe` und `ffprobe.exe`. Die Kill-Meldung wird mit der Windows-Texterkennung auf Deutsch gelesen.
+Neben die fertige `killreaper.exe` gehört ein Ordner `bin` mit `ffmpeg.exe` und `ffprobe.exe`. Die Kill-Meldung wird mit der Windows-Texterkennung auf Deutsch gelesen.
 
 - `cargo test --release` prüft Erkennung, Takt, Schnitte und Bibliothek.
 - `cargo test --release -- --ignored aufnahme` nimmt kurz den echten Bildschirm auf.
-- `fragkiste.exe --kills <dateien>` sucht Kills ohne Fenster, `--montage <job.json> <ordner>` rendert eine Montage.
-- `FRAGKISTE_DATEN=<ordner>` trennt Einstellungen und Zwischenspeicher vom echten Profil.
-- `tools/icon.py` zeichnet das Icon.
+- `killreaper.exe --kills <dateien>` sucht Kills ohne Fenster, `--montage <job.json> <ordner>` rendert eine Montage.
+- `KILLREAPER_DATEN=<ordner>` trennt Einstellungen und Zwischenspeicher vom echten Profil.
+- `tools/logo.py` rendert das Logo mit Blender, `tools/icon.py` baut daraus die Icons.
 - `signieren.ps1 -Datei <exe>` signiert mit einem selbst ausgestellten Zertifikat. Windows warnt damit auf fremden PCs trotzdem.
 
 ## Lizenz

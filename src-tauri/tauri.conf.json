@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Fragkiste",
+  "productName": "KillReaper",
   "version": "0.1.0",
-  "identifier": "cc.einfachfelix.fragkiste",
+  "identifier": "cc.einfachfelix.killreaper",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,

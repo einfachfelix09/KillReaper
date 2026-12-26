@@ -141,7 +141,13 @@ fn trim(app: State<App>, path: String, from: f64, to: f64) -> Res<String> {
 #[tauri::command(async)]
 fn delete(app: State<App>, path: String) -> Res<()> {
     let p = app.file(&path)?;
-    text(app.lib.delete(&p))
+    text(app.lib.delete(&[p]))
+}
+
+#[tauri::command(async)]
+fn delete_many(app: State<App>, paths: Vec<String>) -> Res<()> {
+    let l = paths.iter().map(|p| app.file(p)).collect::<Res<Vec<_>>>()?;
+    text(app.lib.delete(&l))
 }
 
 #[tauri::command(async)]
@@ -532,7 +538,7 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
 
     let hidden = std::env::args().any(|a| a == "--tray");
     WebviewWindowBuilder::new(h, "main", WebviewUrl::App("index.html".into()))
-        .title("Fragkiste")
+        .title("KillReaper")
         .inner_size(1440.0, 880.0)
         .min_inner_size(960.0, 620.0)
         .theme(Some(tauri::Theme::Dark))
@@ -541,7 +547,7 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
     // Alle Einblendungen sind für Aufnahmen unsichtbar
     let float = |label: &str, page: &str, w: f64, hh: f64, focus: bool| {
         WebviewWindowBuilder::new(h, label, WebviewUrl::App(page.into()))
-            .title("Fragkiste")
+            .title("KillReaper")
             .inner_size(w, hh)
             .decorations(false)
             .transparent(true)
@@ -562,7 +568,7 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
     let menu = Menu::with_items(h, &[&MenuItem::with_id(h, "open", "Öffnen", true, None::<&str>)?, &MenuItem::with_id(h, "quit", "Beenden", true, None::<&str>)?])?;
     TrayIconBuilder::new()
         .icon(h.default_window_icon().unwrap().clone())
-        .tooltip("Fragkiste")
+        .tooltip("KillReaper")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|h, e| match e.id().as_ref() {
@@ -628,7 +634,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            overview, status, set_config, list, thumb, details, find_kills, set_kills, trim, delete, reveal, copy_text, copy_image, clip_now, toggle_record, screenshot, login, logout, upload,
+            overview, status, set_config, list, thumb, details, find_kills, set_kills, trim, delete, delete_many, reveal, copy_text, copy_image, clip_now, toggle_record, screenshot, login, logout, upload,
             unshare, music, make_montage, cancel_montage, close_overlay, open_app, copy_file, find_twins, stop_twins
         ])
         .on_window_event(|w, e| {
@@ -653,5 +659,5 @@ fn main() {
         })
         .setup(|a| setup(a.handle()).map_err(|e| e.into()))
         .run(tauri::generate_context!())
-        .expect("Fragkiste konnte nicht starten");
+        .expect("KillReaper konnte nicht starten");
 }

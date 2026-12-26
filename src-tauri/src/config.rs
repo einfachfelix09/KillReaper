@@ -1,4 +1,4 @@
-//! Einstellungen in %APPDATA%\Fragkiste.
+//! Einstellungen in %APPDATA%\KillReaper.
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ fn home(var: &str) -> PathBuf {
 
 impl Default for Config {
     fn default() -> Self {
-        let output = home("USERPROFILE").join("Videos").join("Fragkiste");
+        let output = home("USERPROFILE").join("Videos").join("KillReaper");
         Config {
             music_dir: output.join("Musik"),
             output,
@@ -113,16 +113,16 @@ impl Default for Config {
 }
 
 pub fn dir() -> PathBuf {
-    std::env::var("FRAGKISTE_DATEN").map(PathBuf::from).unwrap_or_else(|_| home("APPDATA").join("Fragkiste"))
+    std::env::var("KILLREAPER_DATEN").map(PathBuf::from).unwrap_or_else(|_| home("APPDATA").join("KillReaper"))
 }
 
-/// Die App hieß früher „Zeno Clips“ und kurz „Abzug“: Einstellungen, Kill-Marken und Vorschaubilder übernehmen.
+/// Die App hieß früher „Zeno Clips“, dann kurz „Abzug“ und „Fragkiste“: Einstellungen, Kill-Marken und Vorschaubilder übernehmen.
 fn adopt_old() {
-    if std::env::var_os("FRAGKISTE_DATEN").is_some() {
+    if std::env::var_os("KILLREAPER_DATEN").is_some() {
         return;
     }
     for new in [dir(), cache()] {
-        for name in ["Abzug", "ZenoClips"] {
+        for name in ["Fragkiste", "Abzug", "ZenoClips"] {
             let old = new.with_file_name(name);
             if !new.exists() && old.is_dir() {
                 let _ = std::fs::rename(old, &new);
@@ -132,7 +132,7 @@ fn adopt_old() {
 }
 
 pub fn cache() -> PathBuf {
-    std::env::var("FRAGKISTE_DATEN").map(|d| PathBuf::from(d).join("cache")).unwrap_or_else(|_| home("LOCALAPPDATA").join("Fragkiste"))
+    std::env::var("KILLREAPER_DATEN").map(|d| PathBuf::from(d).join("cache")).unwrap_or_else(|_| home("LOCALAPPDATA").join("KillReaper"))
 }
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {

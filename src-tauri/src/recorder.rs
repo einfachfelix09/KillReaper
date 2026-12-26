@@ -327,7 +327,7 @@ impl Recorder {
         let [_, _, w, h] = detect::region_px(plan.w, plan.h);
         let mut det = Detector::new(plan.w, plan.h, cfg);
         let mut img = Img { w, h, px: vec![0; w * h * 4] };
-        let always = std::env::var_os("FRAGKISTE_IMMER").is_some();
+        let always = std::env::var_os("KILLREAPER_IMMER").is_some();
 
         let (to_ocr, jobs) = mpsc::sync_channel::<(f64, Img, Img)>(1);
         let (from_ocr, texts) = mpsc::channel::<Text>();
@@ -583,8 +583,8 @@ mod tests {
     #[test]
     #[ignore]
     fn aufnahme_echt() {
-        let base = std::env::temp_dir().join("fragkiste-test");
-        std::env::set_var("FRAGKISTE_DATEN", &base);
+        let base = std::env::temp_dir().join("killreaper-test");
+        std::env::set_var("KILLREAPER_DATEN", &base);
         for height in [0, 720, 1440] {
             let cfg = Config { output: base.join("out"), height, replay_s: 15, ..Config::default() };
             let (tx, rx) = mpsc::channel();
