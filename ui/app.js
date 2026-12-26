@@ -316,7 +316,7 @@ const copyFile = guard(async (it) => { say('Wird vorbereitet …'); await call('
 const removeSelected = guard(async () => {
   const l = selected();
   if (!l.length) return;
-  if (!await T.dialog.confirm(l.length === 1 ? `„${l[0].name}“ in den Papierkorb verschieben?` : `${l.length} Dateien in den Papierkorb verschieben?`, { title: 'Zeno Clips', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
+  if (!await T.dialog.confirm(l.length === 1 ? `„${l[0].name}“ in den Papierkorb verschieben?` : `${l.length} Dateien in den Papierkorb verschieben?`, { title: 'Abzug', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
   try { for (const it of l) await call('delete', { path: it.path }); } finally { await load(); }
 });
 function pickSelected() {
@@ -724,7 +724,7 @@ $('clDel').onclick = guard(async () => {
   }
   const note = [kept ? `${kept} mit Kills ${kept === 1 ? 'bleibt' : 'bleiben'}.` : '', failed ? `${failed} nicht prüfbar, ${failed === 1 ? 'bleibt' : 'bleiben'} auch.` : ''].filter(Boolean).join(' ');
   if (!l.length) { say(`Nichts zu löschen. ${note}`); return; }
-  if (!await T.dialog.confirm(`${l.length} ${l.length === 1 ? 'Datei' : 'Dateien'} (${mb(l.reduce((n, i) => n + i.size, 0))}) in den Papierkorb verschieben?${note ? `\n\n${note}` : ''}\n\nDer Platz wird erst frei, wenn du den Papierkorb leerst.`, { title: 'Zeno Clips', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
+  if (!await T.dialog.confirm(`${l.length} ${l.length === 1 ? 'Datei' : 'Dateien'} (${mb(l.reduce((n, i) => n + i.size, 0))}) in den Papierkorb verschieben?${note ? `\n\n${note}` : ''}\n\nDer Platz wird erst frei, wenn du den Papierkorb leerst.`, { title: 'Abzug', kind: 'warning', okLabel: 'Löschen', cancelLabel: 'Abbrechen' })) return;
   cleanBusy(true);
   let done = 0;
   try {
@@ -842,7 +842,7 @@ function drawSettings() {
       opt('Platz des Aufnahmepunkts', '', spot(c.badge_pos, num('badge_pos'))),
       el('p', 'hint', 'Einblendungen siehst nur du, in Clips und Bildern fehlen sie.')),
     box('Ton', opt('Spiel und PC', '', range(c.game_vol, 200, (v) => save({ game_vol: v }))), opt('Mikrofon aufnehmen', '', sw(c.mic_on, flag('mic_on'))), opt('Mikrofon', '', range(c.mic_vol, 300, (v) => save({ mic_vol: v })))),
-    box('Teilen', opt('Discord-Grenze', 'So groß darf eine Datei bei dir sein', sel(c.discord_mb, [[10, '10 MB (ohne Nitro)'], [50, '50 MB (Nitro Basic)'], [500, '500 MB (Nitro)']], num('discord_mb'))), opt(info.user ? `Angemeldet als ${info.user}` : 'Nicht angemeldet', 'Nur für Links nötig', acc), opt('Links verkleinern', 'Spielt dann flüssig direkt im Chat', sw(c.share_small, flag('share_small'))), el('p', 'hint', `Zeno Clips ${info.version} · Encoder ${info.encoder.replace('h264_', '').toUpperCase()}`)));
+    box('Teilen', opt('Discord-Grenze', 'So groß darf eine Datei bei dir sein', sel(c.discord_mb, [[10, '10 MB (ohne Nitro)'], [50, '50 MB (Nitro Basic)'], [500, '500 MB (Nitro)']], num('discord_mb'))), opt(info.user ? `Angemeldet als ${info.user}` : 'Nicht angemeldet', 'Nur für Links nötig', acc), opt('Links verkleinern', 'Spielt dann flüssig direkt im Chat', sw(c.share_small, flag('share_small'))), el('p', 'hint', `Abzug ${info.version} · Encoder ${info.encoder.replace('h264_', '').toUpperCase()}`)));
 }
 const login = guard(async () => {
   try { info.user = await call('login'); say(`Angemeldet als ${info.user}`); } finally { $('login').hidden = true; $('loginCode').textContent = '····'; }

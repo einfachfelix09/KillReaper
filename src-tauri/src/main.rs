@@ -532,7 +532,7 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
 
     let hidden = std::env::args().any(|a| a == "--tray");
     WebviewWindowBuilder::new(h, "main", WebviewUrl::App("index.html".into()))
-        .title("Zeno Clips")
+        .title("Abzug")
         .inner_size(1440.0, 880.0)
         .min_inner_size(960.0, 620.0)
         .theme(Some(tauri::Theme::Dark))
@@ -541,7 +541,7 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
     // Alle Einblendungen sind für Aufnahmen unsichtbar
     let float = |label: &str, page: &str, w: f64, hh: f64, focus: bool| {
         WebviewWindowBuilder::new(h, label, WebviewUrl::App(page.into()))
-            .title("Zeno Clips")
+            .title("Abzug")
             .inner_size(w, hh)
             .decorations(false)
             .transparent(true)
@@ -562,7 +562,7 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
     let menu = Menu::with_items(h, &[&MenuItem::with_id(h, "open", "Öffnen", true, None::<&str>)?, &MenuItem::with_id(h, "quit", "Beenden", true, None::<&str>)?])?;
     TrayIconBuilder::new()
         .icon(h.default_window_icon().unwrap().clone())
-        .tooltip("Zeno Clips")
+        .tooltip("Abzug")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|h, e| match e.id().as_ref() {
@@ -653,5 +653,5 @@ fn main() {
         })
         .setup(|a| setup(a.handle()).map_err(|e| e.into()))
         .run(tauri::generate_context!())
-        .expect("Zeno Clips konnte nicht starten");
+        .expect("Abzug konnte nicht starten");
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Zeno Clips",
+  "productName": "Abzug",
   "version": "0.1.0",
-  "identifier": "cc.zenocity.clips",
+  "identifier": "cc.einfachfelix.abzug",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,

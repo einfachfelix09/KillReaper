@@ -1,4 +1,4 @@
-//! Einstellungen in %APPDATA%\ZenoClips.
+//! Einstellungen in %APPDATA%\Abzug.
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ fn home(var: &str) -> PathBuf {
 
 impl Default for Config {
     fn default() -> Self {
-        let output = home("USERPROFILE").join("Videos").join("Zeno Clips");
+        let output = home("USERPROFILE").join("Videos").join("Abzug");
         Config {
             music_dir: output.join("Musik"),
             output,
@@ -113,11 +113,24 @@ impl Default for Config {
 }
 
 pub fn dir() -> PathBuf {
-    std::env::var("ZENO_CLIPS_DATEN").map(PathBuf::from).unwrap_or_else(|_| home("APPDATA").join("ZenoClips"))
+    std::env::var("ABZUG_DATEN").map(PathBuf::from).unwrap_or_else(|_| home("APPDATA").join("Abzug"))
+}
+
+/// Die App hieß bis 26.12.2026 „Zeno Clips“: Einstellungen, Kill-Marken und Vorschaubilder übernehmen.
+fn adopt_old() {
+    if std::env::var_os("ABZUG_DATEN").is_some() {
+        return;
+    }
+    for new in [dir(), cache()] {
+        let old = new.with_file_name("ZenoClips");
+        if !new.exists() && old.is_dir() {
+            let _ = std::fs::rename(old, new);
+        }
+    }
 }
 
 pub fn cache() -> PathBuf {
-    std::env::var("ZENO_CLIPS_DATEN").map(|d| PathBuf::from(d).join("cache")).unwrap_or_else(|_| home("LOCALAPPDATA").join("ZenoClips"))
+    std::env::var("ABZUG_DATEN").map(|d| PathBuf::from(d).join("cache")).unwrap_or_else(|_| home("LOCALAPPDATA").join("Abzug"))
 }
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
@@ -132,6 +145,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
 
 impl Config {
     pub fn load() -> Self {
+        adopt_old();
         let mut c: Config = std::fs::read(dir().join("config.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         c.clamp();
         c

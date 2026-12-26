@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn finds_twins() {
-        let base = std::env::temp_dir().join(format!("zeno-clips-doppelt-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("abzug-doppelt-{}", std::process::id()));
         std::fs::create_dir_all(base.join("ICA")).unwrap();
         for (f, c) in [("kill_2026-12-08_22-29-13.mp4", "gleich"), ("ICA/kill_2026-12-08_22-29-13_ICA.mp4", "gleich"), ("kill_2026-12-09_10-00-00.mp4", "anders")] {
             std::fs::write(base.join(f), c).unwrap();
@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn only_known_folders() {
-        let base = std::env::temp_dir().join(format!("zeno-clips-ordner-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("abzug-ordner-{}", std::process::id()));
         for d in ["eigene", "alte", "fremd"] {
             std::fs::create_dir_all(base.join(d)).unwrap();
             std::fs::write(base.join(d).join("kill2_2026-12-08_22-29-13.mp4"), b"x").unwrap();
