@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zeno Clips</title>
+<link rel="stylesheet" href="fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="zc-head" data-tauri-drag-region>
+  <div class="zc-mark" data-tauri-drag-region>ZENO<span>CITY</span></div>
+  <div class="zc-chip" id="chip">Clips</div>
+  <nav class="zc-nav" id="nav">
+    <button data-page="clips" class="is-on"><i class="fa-solid fa-film"></i>Clips</button>
+    <button data-page="montage"><i class="fa-solid fa-scissors"></i>Montage<em id="pickCount" hidden></em></button>
+    <button data-page="settings"><i class="fa-solid fa-sliders"></i>Einstellungen</button>
+  </nav>
+  <div class="zc-live" id="live"><i></i><span>Startet</span></div>
+  <div class="zc-win">
+    <button id="winMin" title="Minimieren"><i class="fa-solid fa-minus"></i></button>
+    <button id="winMax" title="Maximieren"><i class="fa-regular fa-square"></i></button>
+    <button id="winClose" title="In die Taskleiste"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+</header>
+
+<main>
+  <section class="page is-on" id="page-clips">
+    <div class="zc-bar">
+      <button class="zc-cta" id="doClip"><i class="fa-solid fa-bolt"></i><span>Clip sichern</span><kbd id="kClip"></kbd></button>
+      <button class="zc-btn" id="doRecord"><i class="fa-solid fa-circle"></i><span>Aufnahme starten</span><kbd id="kRecord"></kbd></button>
+      <button class="zc-btn" id="doShot"><i class="fa-solid fa-camera"></i><span>Bild</span><kbd id="kShot"></kbd></button>
+      <div class="grow"></div>
+      <div class="zc-seg" id="filter">
+        <button data-f="" class="is-on">Alle</button><button data-f="kill">Kills</button><button data-f="clip">Clips</button><button data-f="aufnahme">Aufnahmen</button><button data-f="bild">Bilder</button><button data-f="montage">Montagen</button>
+      </div>
+      <label class="zc-search"><i class="fa-solid fa-magnifying-glass"></i><input id="search" placeholder="Suchen"></label>
+      <button class="zc-btn is-icon" id="openDir" title="Ordner öffnen"><i class="fa-solid fa-folder-open"></i></button>
+    </div>
+    <div class="zc-scroll" id="grid"></div>
+  </section>
+
+  <section class="page" id="page-montage">
+    <div class="mt">
+      <div class="mt-left">
+        <h2 class="zc-sec">Reihenfolge<em id="mtInfo"></em></h2>
+        <div class="zc-scroll" id="mtList"></div>
+      </div>
+      <aside class="zc-side">
+        <h2 class="zc-sec">Format</h2>
+        <div class="zc-seg is-wide" id="mtFormat"><button data-v="breit" class="is-on">16:9 YouTube</button><button data-v="hoch">9:16 TikTok</button></div>
+        <div class="zc-seg is-wide" id="mtHeight"><button data-v="1080" class="is-on">1080p</button><button data-v="1440">1440p</button></div>
+        <label class="zc-field" id="mtTitleRow" hidden><span>Titel im Bild</span><input id="mtTitle" maxlength="40" value="Gangwar auf Zeno City"></label>
+        <h2 class="zc-sec">Musik</h2>
+        <div class="mt-music" id="mtMusic"></div>
+        <button class="zc-btn" id="mtPick"><i class="fa-solid fa-music"></i><span>Datei wählen</span></button>
+        <label class="zc-range"><span>Musik</span><input type="range" id="mtMusicVol" min="0" max="150" value="100"><b></b></label>
+        <label class="zc-range"><span>Spiel</span><input type="range" id="mtGameVol" min="0" max="150" value="90"><b></b></label>
+        <div class="grow"></div>
+        <div class="zc-progress" id="mtProg" hidden><div><i></i></div><span></span><button class="zc-btn" id="mtCancel">Abbrechen</button></div>
+        <button class="zc-cta is-full" id="mtGo"><i class="fa-solid fa-scissors"></i><span>Montage erstellen</span></button>
+      </aside>
+    </div>
+  </section>
+
+  <section class="page" id="page-settings">
+    <div class="zc-scroll"><div class="set" id="set"></div></div>
+  </section>
+</main>
+
+<div class="zc-over" id="viewer" hidden>
+  <div class="zc-dlg vw">
+    <div class="vw-head"><b id="vwName"></b><span id="vwInfo"></span><div class="grow"></div><button class="zc-esc" id="vwClose">ESC</button></div>
+    <div class="vw-stage" id="vwStage"></div>
+    <div class="vw-time" id="vwTime">
+      <button class="zc-btn is-icon" id="vwPlay" title="Abspielen"><i class="fa-solid fa-play"></i></button>
+      <button class="zc-btn is-icon" id="vwPrev" title="Voriger Kill"><i class="fa-solid fa-backward-step"></i></button>
+      <button class="zc-btn is-icon" id="vwNext" title="Nächster Kill"><i class="fa-solid fa-forward-step"></i></button>
+      <div class="tl" id="tl"><div class="tl-cut" id="tlCut"></div><div class="tl-pos" id="tlPos"></div><div class="tl-marks" id="tlMarks"></div><b class="tl-h" data-h="from"></b><b class="tl-h" data-h="to"></b></div>
+      <span class="vw-clock" id="vwClock"></span>
+      <button class="zc-btn is-icon" id="vwMute" title="Ton"><i class="fa-solid fa-volume-high"></i></button>
+    </div>
+    <div class="vw-acts">
+      <button class="zc-cta" id="vwFile"><i class="fa-brands fa-discord"></i><span>Für Discord kopieren</span></button>
+      <button class="zc-btn" id="vwShare"><i class="fa-solid fa-link"></i><span>Link kopieren</span></button>
+      <button class="zc-btn" id="vwUnshare" title="Link löschen" aria-label="Link löschen" hidden><i class="fa-solid fa-link-slash"></i></button>
+      <button class="zc-btn" id="vwCopy" hidden><i class="fa-solid fa-copy"></i><span>Bild kopieren</span></button>
+      <button class="zc-btn" id="vwTrim"><i class="fa-solid fa-crop-simple"></i><span>Ausschnitt speichern</span></button>
+      <button class="zc-btn" id="vwMark"><i class="fa-solid fa-crosshairs"></i><span>Kill hier setzen</span></button>
+      <button class="zc-btn" id="vwScan"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Kills suchen</span></button>
+      <div class="grow"></div>
+      <button class="zc-btn is-icon" id="vwDir" title="Im Ordner zeigen"><i class="fa-solid fa-folder-open"></i></button>
+      <button class="zc-btn is-icon is-danger" id="vwDel" title="In den Papierkorb"><i class="fa-solid fa-trash"></i></button>
+    </div>
+  </div>
+</div>
+
+<div class="zc-over" id="login" hidden>
+  <div class="zc-dlg lg">
+    <h2 class="zc-sec">Mit Discord anmelden</h2>
+    <p>Dein Browser ist offen. Bestätige dort diesen Code:</p>
+    <div class="lg-code" id="loginCode">····</div>
+    <button class="zc-btn" id="loginHide">Schließen</button>
+  </div>
+</div>
+<div class="zc-msgs" id="msgs"></div>
+<script src="app.js"></script>
+</body>
+</html>

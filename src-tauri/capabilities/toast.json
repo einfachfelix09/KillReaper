@@ -1,0 +1,5 @@
+{
+  "identifier": "toast",
+  "windows": ["toast", "badge", "overlay"],
+  "permissions": ["core:event:allow-listen"]
+}

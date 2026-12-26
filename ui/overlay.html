@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Zeno Clips Overlay</title>
+<link rel="stylesheet" href="fontawesome/css/all.min.css"><link rel="stylesheet" href="overlay.css"></head>
+<body>
+<main id="panel">
+  <header>
+    <div class="mark">ZENO <span>CITY</span></div><div class="chip">Clips</div>
+    <div class="state" id="state"><i></i><span></span></div>
+    <button class="esc" id="app"><i class="fa-solid fa-up-right-from-square"></i> App öffnen</button>
+    <button class="esc" id="esc">ESC</button>
+  </header>
+  <section class="tiles">
+    <button class="tile" id="clip"><i class="fa-solid fa-bolt"></i><b>Clip sichern</b><small></small><kbd></kbd></button>
+    <button class="tile" id="record"><i class="fa-solid fa-circle"></i><b>Aufnahme starten</b><small></small><kbd></kbd></button>
+    <button class="tile" id="shot"><i class="fa-solid fa-camera"></i><b>Bild machen</b><small>Ganzer Bildschirm</small><kbd></kbd></button>
+  </section>
+  <section class="opts" id="opts"></section>
+  <h2>Zuletzt<em id="count"></em></h2>
+  <section class="last" id="last"></section>
+</main>
+<div id="play" hidden><video controls></video></div>
+<div id="msg" hidden></div>
+<script src="overlay.js"></script></body></html>
