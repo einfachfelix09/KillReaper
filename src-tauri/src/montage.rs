@@ -16,7 +16,7 @@ pub struct Job {
     pub music: Option<PathBuf>,
     /// true = 9:16 für TikTok/Shorts, sonst 16:9
     pub tall: bool,
-    /// 1080 oder 1440 (nur 16:9)
+    /// 720, 1080 oder 1440 (nur 16:9)
     pub height: u32,
     pub title: String,
     pub music_vol: f64,
@@ -128,6 +128,7 @@ pub fn render(job: &Job, src: &[Source], out_dir: &Path, progress: &dyn Fn(f64, 
     let cut = plan(src, &ana);
     let (w, h, crop) = match (job.tall, job.height) {
         (true, _) => (1080, 1080, "crop='min(iw,ih)':'min(iw,ih)'"),
+        (_, 720) => (1280, 720, "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'"),
         (_, 1440) => (2560, 1440, "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'"),
         _ => (1920, 1080, "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'"),
     };

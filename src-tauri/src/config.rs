@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Look {
+    /// Form und Größe des Killdots sind egal, gesucht werden immer alle
     pub kill_form: usize,
+    /// 0 = jede Farbe
     pub kill_color: usize,
     pub kill_size: usize,
     pub cross_form: usize,
@@ -24,8 +26,10 @@ impl Default for Look {
 #[serde(default)]
 pub struct Config {
     pub output: PathBuf,
+    /// Weitere Ordner, deren Clips mit angezeigt werden
+    pub folders: Vec<PathBuf>,
     pub monitor: u32,
-    /// 0 = wie der Bildschirm, sonst 1080 oder 1440
+    /// 0 = wie der Bildschirm, sonst 720, 1080 oder 1440
     pub height: u32,
     pub fps: u32,
     /// 1 = klein, 2 = normal, 3 = hoch
@@ -73,6 +77,7 @@ impl Default for Config {
         Config {
             music_dir: output.join("Musik"),
             output,
+            folders: vec![],
             monitor: 0,
             height: 0,
             fps: 60,
@@ -138,7 +143,7 @@ impl Config {
         }
         self.discord_mb = self.discord_mb.clamp(8, 500);
         self.overlay_size = self.overlay_size.clamp(70, 140);
-        if ![0, 1080, 1440].contains(&self.height) {
+        if ![0, 720, 1080, 1440].contains(&self.height) {
             self.height = 0;
         }
         self.fps = if self.fps == 30 { 30 } else { 60 };
@@ -148,6 +153,11 @@ impl Config {
         self.post_s = self.post_s.clamp(1.0, 30.0);
         self.game_vol = self.game_vol.clamp(0.0, 2.0);
         self.mic_vol = self.mic_vol.clamp(0.0, 3.0);
+    }
+
+    /// Alle Ordner der Bibliothek, der eigene zuerst.
+    pub fn roots(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.output).chain(&self.folders)
     }
 
     pub fn save(&self) -> Result<()> {

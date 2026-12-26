@@ -585,7 +585,7 @@ mod tests {
     fn aufnahme_echt() {
         let base = std::env::temp_dir().join("zeno-clips-test");
         std::env::set_var("ZENO_CLIPS_DATEN", &base);
-        for height in [0, 1440] {
+        for height in [0, 720, 1440] {
             let cfg = Config { output: base.join("out"), height, replay_s: 15, ..Config::default() };
             let (tx, rx) = mpsc::channel();
             let tx = Mutex::new(tx);

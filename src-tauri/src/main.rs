@@ -30,6 +30,7 @@ struct App {
     rec: Arc<Recorder>,
     cancel: AtomicBool,
     montage: AtomicBool,
+    stop_twins: AtomicBool,
     keys: Mutex<Vec<String>>,
     /// Offen seit wann, und welches Fenster vorher vorn war
     overlay: Mutex<Option<(isize, Instant)>>,
@@ -87,7 +88,9 @@ fn set_config(h: AppHandle, app: State<App>, mut config: Config) -> Res<Vec<Stri
     text(std::fs::create_dir_all(&config.output).map_err(Into::into))?;
     text(config.save())?;
     let old = std::mem::replace(&mut *app.cfg.lock().unwrap(), config.clone());
-    let _ = h.asset_protocol_scope().allow_directory(&config.output, true);
+    for d in config.roots() {
+        let _ = h.asset_protocol_scope().allow_directory(d, true);
+    }
     if !config.same_capture(&old) {
         app.rec.reload();
     }
@@ -139,6 +142,20 @@ fn trim(app: State<App>, path: String, from: f64, to: f64) -> Res<String> {
 fn delete(app: State<App>, path: String) -> Res<()> {
     let p = app.file(&path)?;
     text(app.lib.delete(&p))
+}
+
+#[tauri::command(async)]
+fn find_twins(h: AppHandle, app: State<App>) -> Res<Vec<library::Twins>> {
+    app.stop_twins.store(false, Ordering::SeqCst);
+    text(app.lib.twins(&app.cfg(), &|v| {
+        let _ = h.emit("twins", v);
+        !app.stop_twins.load(Ordering::SeqCst)
+    }))
+}
+
+#[tauri::command]
+fn stop_twins(app: State<App>) {
+    app.stop_twins.store(true, Ordering::SeqCst);
 }
 
 #[tauri::command(async)]
@@ -502,21 +519,23 @@ fn setup(h: &AppHandle) -> anyhow::Result<()> {
     let cfg = Config::load();
     std::fs::create_dir_all(&cfg.output)?;
     let scope = h.asset_protocol_scope();
-    scope.allow_directory(&cfg.output, true)?;
+    for d in cfg.roots() {
+        scope.allow_directory(d, true)?;
+    }
     std::fs::create_dir_all(config::cache().join("vorschau"))?;
     scope.allow_directory(config::cache().join("vorschau"), false)?;
 
     let cfg = Arc::new(Mutex::new(cfg));
     let nh = h.clone();
     let rec = Recorder::start(cfg.clone(), Arc::new(move |n| on_note(&nh, n)));
-    h.manage(App { cfg, lib: Library::load(), rec, cancel: AtomicBool::new(false), montage: AtomicBool::new(false), keys: Mutex::default(), overlay: Mutex::default() });
+    h.manage(App { cfg, lib: Library::load(), rec, cancel: AtomicBool::new(false), montage: AtomicBool::new(false), stop_twins: AtomicBool::new(false), keys: Mutex::default(), overlay: Mutex::default() });
 
     let hidden = std::env::args().any(|a| a == "--tray");
     WebviewWindowBuilder::new(h, "main", WebviewUrl::App("index.html".into()))
         .title("Zeno Clips")
-        .inner_size(1280.0, 800.0)
+        .inner_size(1440.0, 880.0)
         .min_inner_size(960.0, 620.0)
-        .decorations(false)
+        .theme(Some(tauri::Theme::Dark))
         .visible(!hidden)
         .build()?;
     // Alle Einblendungen sind für Aufnahmen unsichtbar
@@ -610,7 +629,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             overview, status, set_config, list, thumb, details, find_kills, set_kills, trim, delete, reveal, copy_text, copy_image, clip_now, toggle_record, screenshot, login, logout, upload,
-            unshare, music, make_montage, cancel_montage, close_overlay, open_app, copy_file
+            unshare, music, make_montage, cancel_montage, close_overlay, open_app, copy_file, find_twins, stop_twins
         ])
         .on_window_event(|w, e| {
             // Schließen = in die Taskleiste, der Puffer läuft weiter

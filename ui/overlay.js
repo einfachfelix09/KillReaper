@@ -44,8 +44,8 @@ function drawOptions() {
   const save = (patch) => guard(async () => { await call('set_config', { config: { ...info.config, ...patch } }); });
   const row = (label, value, active, patch) => { const b = el('button', active ? 'an' : '', label); b.append(el('b', '', value)); b.onclick = save(patch); return b; };
   const sw = (label, key) => row(label, c[key] ? 'An' : 'Aus', c[key], { [key]: !c[key] });
-  const next = { 0: 1080, 1080: 1440, 1440: 0 }[c.height] ?? 0;
-  $('opts').replaceChildren(sw('Puffer', 'replay_on'), sw('Auto-Kills', 'auto_clip'), sw('Mikrofon', 'mic_on'), row('Qualität', { 0: 'Bildschirm', 1080: '1080p', 1440: '1440p' }[c.height], true, { height: next }));
+  const next = { 0: 720, 720: 1080, 1080: 1440, 1440: 0 }[c.height] ?? 0;
+  $('opts').replaceChildren(sw('Puffer', 'replay_on'), sw('Auto-Kills', 'auto_clip'), sw('Mikrofon', 'mic_on'), row('Qualität', { 0: 'Bildschirm', 720: '720p', 1080: '1080p', 1440: '1440p' }[c.height], true, { height: next }));
   for (const [id, key] of [['clip', 'key_clip'], ['record', 'key_record'], ['shot', 'key_shot']]) $(id).querySelector('kbd').textContent = c[key].replace('Ctrl', 'Strg').replace('Shift', 'Umschalt');
 }
 const refresh = guard(async () => { info = await call('overview'); drawOptions(); await drawStatus(); });

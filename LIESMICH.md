@@ -22,3 +22,10 @@ Signieren: `signieren.ps1 -Datei <exe>` (selbst ausgestelltes Zertifikat „Zeno
 ## Teilen
 - **Für Discord kopieren:** legt die Datei passend verkleinert in die Zwischenablage, ohne Server.
 - **Link:** lädt zu `clip.zenocity.cc` hoch (Repo `zenocity-clip`, Zweig `zeno-clips-app`).
+
+## Bibliothek und Aufräumen
+
+- Angezeigt wird der Speicherort samt Unterordnern, dazu weitere Ordner aus den Einstellungen. Ordner mit `_` am Anfang bleiben ausgeblendet.
+- „Aufräumen“ löscht alte Clips in den Papierkorb und prüft vorher auf Wunsch auf Kills. Clips mit Kills oder „kill…“ im Namen bleiben dann liegen.
+- Duplikate: gleicher Inhalt, oder gleiche Uhrzeit (±1 s) bei fast gleicher Länge.
+- Killdot: Form und Größe sind egal. Ohne feste Farbe liefert er nur den Zeitpunkt, gezählt wird über Kill-Meldung und rotes X, sonst würde das eigene Crosshair als Kill zählen.

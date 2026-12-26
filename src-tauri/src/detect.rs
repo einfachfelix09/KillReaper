@@ -209,6 +209,14 @@ fn dot_shape(look: &Look, h: usize) -> Option<Dot> {
     Some(Dot { color, fill, ring })
 }
 
+fn all_dots(look: &Look, h: usize) -> Vec<Dot> {
+    let colors = if look.kill_color == 0 { 1..=COLORS.len() } else { look.kill_color..=look.kill_color };
+    colors
+        .flat_map(|kill_color| (0..4).flat_map(move |kill_form| (0..3).map(move |kill_size| (kill_color, kill_form, kill_size))))
+        .filter_map(|(kill_color, kill_form, kill_size)| dot_shape(&Look { kill_color, kill_form, kill_size, ..look.clone() }, h))
+        .collect()
+}
+
 impl Dot {
     /// Farbe sitzt auf der Form und der dunkle Rand liegt drumherum.
     fn sees(&self, c: &Img, cx: f64, cy: f64) -> bool {
@@ -366,8 +374,9 @@ pub struct Detector {
     h: usize,
     off: [usize; 4],
     gta: GtaX,
-    dot: Option<Dot>,
-    /// Killdot sieht aus wie das Crosshair: nur zum genauen Datieren, nicht als eigener Kill.
+    /// Jede Form und Größe, dazu die eingestellte oder jede Farbe
+    dots: Vec<Dot>,
+    /// Könnte auch das eigene Crosshair sein: nur zum genauen Datieren, nicht als eigener Kill.
     dot_weak: bool,
     gta_edge: Edge,
     dot_edge: Edge,
@@ -382,14 +391,13 @@ pub struct Detector {
 impl Detector {
     pub fn new(w: u32, h: u32, cfg: &Config) -> Self {
         let l = &cfg.look;
-        let same_form = matches!((l.kill_form, l.cross_form), (1, 0) | (2, 1) | (3, 2));
         Detector {
             w: w as usize,
             h: h as usize,
             off: region_px(w, h),
             gta: GtaX::new(),
-            dot: dot_shape(l, h as usize),
-            dot_weak: l.cross_color == l.kill_color && same_form,
+            dots: all_dots(l, h as usize),
+            dot_weak: l.kill_color == 0 || l.cross_color == l.kill_color,
             gta_edge: Edge::new(1.5),
             dot_edge: Edge::new(0.35),
             text_edge: Edge::new(4.0),
@@ -416,9 +424,12 @@ impl Detector {
         let (cx, cy) = (self.w / 2, self.h / 2);
         let c = img.crop(cx - half - self.off[0], cy - half - self.off[1], half * 2, half * 2);
         let gta = self.gta.score(&c, self.h) >= 0.55;
-        let dot = self.dot.as_ref().is_some_and(|d| d.sees(&c, half as f64, half as f64));
+        let mut dot = self.dots.iter().filter(|d| d.sees(&c, half as f64, half as f64)).count();
+        if !self.dot_weak {
+            dot = dot.min(1);
+        }
         let gta = self.gta_edge.push(t, gta as usize);
-        let dot = self.dot_edge.push(t, dot as usize);
+        let dot = self.dot_edge.push(t, dot);
         if dot && self.dot_weak {
             self.weak.push_back(t);
             if self.weak.len() > 20 {
@@ -596,6 +607,24 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Ohne Einstellung zählt die Meldung, der Killdot (egal welcher) liefert den Zeitpunkt.
+    #[test]
+    fn killdot_egal() {
+        for (form, color, size) in [(0, 1, 0), (1, 4, 1), (2, 9, 2), (3, 7, 1), (0, 3, 2)] {
+            let shown = cfg(form, color, size);
+            let mut det = Detector::new(1920, 1080, &Config::default());
+            for i in 0..8 {
+                let mut img = scene(1920, 1080, i);
+                if (4..7).contains(&i) {
+                    paint(&mut img, &shown.look, 1920, 1080);
+                }
+                assert!(det.frame(i as f64 / FPS, &img).is_none(), "ein Killdot allein ist kein Kill");
+            }
+            let line = vec!["Du hast Max (ID 42) getötet".to_string()];
+            assert_eq!(det.text(&Text { t: 2.0, notify: line, death: false }), vec![Event::Kill(4.0 / FPS)], "Form {form} Farbe {color} Größe {size}");
         }
     }
 
