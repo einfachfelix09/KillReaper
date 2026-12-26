@@ -13,10 +13,17 @@ fn token_file() -> PathBuf {
     config::dir().join("anmeldung.bin")
 }
 
-pub fn token() -> Option<(String, String)> {
-    let raw = win::unprotect(&std::fs::read(token_file()).ok()?).ok()?;
-    let j: Value = serde_json::from_slice(&raw).ok()?;
+/// Token und Name, aber nur für den Server, der die Anmeldung ausgestellt hat.
+fn token_for(j: &Value, server: &str) -> Option<(String, String)> {
+    if j["server"].as_str()? != base(server).ok()? {
+        return None;
+    }
     Some((j["token"].as_str()?.into(), j["name"].as_str().unwrap_or("").into()))
+}
+
+pub fn token(server: &str) -> Option<(String, String)> {
+    let raw = win::unprotect(&std::fs::read(token_file()).ok()?).ok()?;
+    token_for(&serde_json::from_slice(&raw).ok()?, server)
 }
 
 pub fn logout() {
@@ -33,12 +40,18 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
+/// Nur https, unverschlüsselt höchstens zum eigenen PC (Tests). Keine Zugangsdaten in der Adresse.
+pub fn safe_url(s: &str) -> Option<url::Url> {
+    let u = url::Url::parse(s).ok()?;
+    let local = matches!(u.host_str(), Some("localhost" | "127.0.0.1"));
+    let plain = u.username().is_empty() && u.password().is_none();
+    (plain && u.host_str().is_some() && (u.scheme() == "https" || (u.scheme() == "http" && local))).then_some(u)
+}
+
+/// Herkunft des Servers (Schema, Name, Port) – daran hängt auch die Anmeldung.
 fn base(server: &str) -> Result<String> {
-    let s = server.trim_end_matches('/');
-    if s.starts_with("https://") || s.starts_with("http://localhost:") || s.starts_with("http://127.0.0.1:") {
-        return Ok(s.into());
-    }
-    bail!("Die Server-Adresse muss mit https:// beginnen")
+    let u = safe_url(server).ok_or_else(|| anyhow!("Die Server-Adresse muss mit https:// beginnen"))?;
+    Ok(u.origin().ascii_serialization())
 }
 
 fn read(res: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<(u16, Value)> {
@@ -76,7 +89,7 @@ pub fn login(server: &str, open: impl Fn(&str), show: impl Fn(&str)) -> Result<S
         }
         let j = ok((c, j))?;
         let name = j["name"].as_str().unwrap_or("").to_string();
-        let data = json!({ "token": j["token"].as_str().context("Antwort unvollständig")?, "name": name });
+        let data = json!({ "token": j["token"].as_str().context("Antwort unvollständig")?, "name": name, "server": base });
         config::write_atomic(&token_file(), &win::protect(data.to_string().as_bytes())?)?;
         return Ok(name);
     }
@@ -137,7 +150,7 @@ pub fn fit(path: &Path, meta: &Meta, mb: u32) -> Result<PathBuf> {
 
 pub fn upload(server: &str, path: &Path, meta: &Meta, shrink: bool, title: &str, progress: impl Fn(f64, &str)) -> Result<Share> {
     let base = base(server)?;
-    let (token, _) = token().ok_or_else(|| anyhow!("Bitte zuerst mit Discord anmelden"))?;
+    let (token, _) = token(server).ok_or_else(|| anyhow!("Bitte zuerst mit Discord anmelden"))?;
     let video = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp4"));
     let mut temp = None;
     // Bis ~10 Mbit/s spielt Discord flüssig ab, alles darüber wird vorher verkleinert.
@@ -195,10 +208,32 @@ pub fn upload(server: &str, path: &Path, meta: &Meta, shrink: bool, title: &str,
 }
 
 pub fn remove(server: &str, id: &str) -> Result<()> {
-    let (token, _) = token().ok_or_else(|| anyhow!("Bitte zuerst mit Discord anmelden"))?;
+    let (token, _) = token(server).ok_or_else(|| anyhow!("Bitte zuerst mit Discord anmelden"))?;
     let r = read(agent().delete(format!("{}/api/app/clips/{id}", base(server)?)).header("Authorization", format!("Bearer {token}")).call())?;
     if r.0 == 404 && !r.1.is_null() {
         return Ok(());
     }
     ok(r).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nur_sichere_adressen() {
+        for bad in ["http://clip.zenocity.cc", "http://localhost:x@boese.de", "http://localhost:1@boese.de/", "http://127.0.0.1:80@boese.de", "http://127.0.0.1.boese.de", "https://a@clip.zenocity.cc", "https://a:b@clip.zenocity.cc", "file:///c:/x", "javascript:alert(1)", "https://", ""] {
+            assert!(safe_url(bad).is_none(), "{bad}");
+        }
+        assert_eq!(base("https://CLIP.zenocity.cc/").unwrap(), "https://clip.zenocity.cc");
+        assert_eq!(base("http://127.0.0.1:4355").unwrap(), "http://127.0.0.1:4355");
+    }
+
+    #[test]
+    fn anmeldung_gilt_nur_fuer_ihren_server() {
+        let j = json!({ "token": "t", "name": "n", "server": "https://clip.zenocity.cc" });
+        assert!(token_for(&j, "https://clip.zenocity.cc/").is_some());
+        assert!(token_for(&j, "https://boese.de").is_none());
+        assert!(token_for(&json!({ "token": "t", "name": "n" }), "https://clip.zenocity.cc").is_none());
+    }
 }

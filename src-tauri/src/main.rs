@@ -67,7 +67,7 @@ fn overview(app: State<App>) -> Overview {
         config: app.cfg(),
         status: app.rec.status(),
         monitors: win::monitors(),
-        user: share::token().map(|t| t.1),
+        user: share::token(&app.cfg().server).map(|t| t.1),
         keys_failed: app.keys.lock().unwrap().clone(),
         encoder: ff::encoder(),
         version: env!("CARGO_PKG_VERSION"),
@@ -82,6 +82,8 @@ fn status(app: State<App>) -> recorder::Status {
 #[tauri::command(async)]
 fn set_config(h: AppHandle, app: State<App>, mut config: Config) -> Res<Vec<String>> {
     config.clamp();
+    // Der Server ist keine Einstellung der Oberfläche
+    config.server = app.cfg().server;
     text(std::fs::create_dir_all(&config.output).map_err(Into::into))?;
     text(config.save())?;
     let old = std::mem::replace(&mut *app.cfg.lock().unwrap(), config.clone());
@@ -200,8 +202,8 @@ fn logout() {
 }
 
 fn open_url(url: &str) {
-    if url.starts_with("https://") || url.starts_with("http://localhost:") || url.starts_with("http://127.0.0.1:") {
-        let _ = std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url]).spawn();
+    if let Some(url) = share::safe_url(url) {
+        let _ = std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url.as_str()]).spawn();
     }
 }
 
